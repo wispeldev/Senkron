@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        SenkronForegroundService.setAppForeground(true)
         SenkronForegroundService.startService(this)
         viewModel.onAppStart()
     }
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        SenkronForegroundService.setAppForeground(false)
         viewModel.onAppStop()
     }
 }
