@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-18181B?style=flat-square" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-1E7A55?style=flat-square" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/E2EE-AES--256--GCM-2B4C7E?style=flat-square" alt="AES-256-GCM E2EE" />
-  <img src="https://img.shields.io/badge/license-MIT-71717A?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/license-AGPLv3%20%7C%20Commercial-71717A?style=flat-square" alt="AGPLv3 / Commercial License" />
 </p>
 
 A **cloud-free**, end-to-end encrypted (**AES-256-GCM**) workspace connecting your Windows PC and Android phone for **instant shared clipboard, automatic screenshot sync, notes, file transfer, screen mirroring, 2nd display mode, and two-way remote control**. Includes built-in **English / Turkish** live language switching on both platforms.
@@ -36,7 +36,7 @@ A **cloud-free**, end-to-end encrypted (**AES-256-GCM**) workspace connecting yo
 
 | Feature | **Senkron** | Phone Link | KDE Connect | Spacedesk |
 | :--- | :---: | :---: | :---: | :---: |
-| **Open Source & Cloud-Free** | Yes (MIT) | No | Yes | No |
+| **Open Source & Cloud-Free** | Yes (AGPLv3) | No | Yes | No |
 | **End-to-End Encrypted (AES-256-GCM)** | Yes | Cloud-mediated | LAN TLS | No |
 | **Works Off-Wi-Fi (P2P / Mobile Data)** | Yes | Cloud | No | No |
 | **USB + Wi-Fi + P2P + Bluetooth** | Yes | Wi-Fi / Cloud | Wi-Fi / BT | Wi-Fi / USB |
@@ -223,9 +223,10 @@ To use your phone/tablet as a real extended Windows monitor, follow [drivers/vdd
 
 ---
 
-## Documentation & Security
+## Documentation, Security & Licensing
 
 - **Protocol Specification:** [PROTOCOL.md](PROTOCOL.md)
 - **Design System:** [DESIGN.md](DESIGN.md)
 - **Security Policy:** [SECURITY.md](SECURITY.md)
-- **License:** [MIT License](LICENSE)
+- **Open-Source License:** [GNU AGPLv3](LICENSE) — free for personal, educational, and AGPLv3-compatible open-source use.
+- **Commercial License:** Want to embed or distribute Senkron inside a closed-source or proprietary commercial product without AGPLv3 obligations? Contact **wispeldev@gmail.com** for a commercial license.

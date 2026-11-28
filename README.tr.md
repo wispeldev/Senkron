@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-18181B?style=flat-square" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-1E7A55?style=flat-square" alt="Android 8.0+" />
   <img src="https://img.shields.io/badge/E2EE-AES--256--GCM-2B4C7E?style=flat-square" alt="AES-256-GCM E2EE" />
-  <img src="https://img.shields.io/badge/lisans-MIT-71717A?style=flat-square" alt="MIT Lisansı" />
+  <img src="https://img.shields.io/badge/lisans-AGPLv3%20%7C%20Ticari-71717A?style=flat-square" alt="AGPLv3 / Ticari Lisans" />
 </p>
 
 Windows bilgisayarınız ile Android telefonunuz arasında **bulut sunucusu olmadan**, uçtan uca şifreli (**AES-256-GCM**) çalışan **anlık ortak pano, otomatik ekran görüntüsü aktarımı, notlar, dosya transferi, ekran yansıtma, 2. ekran ve çift yönlü uzaktan kontrol** uygulaması.
@@ -36,7 +36,7 @@ Windows bilgisayarınız ile Android telefonunuz arasında **bulut sunucusu olma
 
 | Özellik | **Senkron** | Phone Link | KDE Connect | Spacedesk |
 | :--- | :---: | :---: | :---: | :---: |
-| **Açık Kaynak & Bulutsuz** | Evet (MIT) | Hayır | Evet | Hayır |
+| **Açık Kaynak & Bulutsuz** | Evet (AGPLv3) | Hayır | Evet | Hayır |
 | **Uçtan Uca Şifreli (AES-256-GCM)** | Evet | Bulut üzerinden | Yerel TLS | Hayır |
 | **Wi-Fi Olmadan (P2P / Mobil Veri)** | Evet | Bulut | Hayır | Hayır |
 | **USB + Wi-Fi + P2P + Bluetooth** | Evet | Wi-Fi / Bulut | Wi-Fi / BT | Wi-Fi / USB |
@@ -222,9 +222,10 @@ Windows'ta gerçek **"Uzat (Extend)"** 2. monitör için [drivers/vdd/README.md]
 
 ---
 
-## Teknik Belgeler & Güvenlik
+## Teknik Belgeler, Güvenlik & Lisanslama
 
 - **Protokol Spesifikasyonu:** [PROTOCOL.md](PROTOCOL.md)
 - **Tasarım Sistemi:** [DESIGN.md](DESIGN.md)
 - **Güvenlik Politikası:** [SECURITY.md](SECURITY.md)
-- **Lisans:** [MIT Lisansı](LICENSE)
+- **Açık Kaynak Lisansı:** [GNU AGPLv3](LICENSE) — bireysel, eğitim ve AGPLv3 uyumlu açık kaynak kullanımı için tamamen ücretsizdir.
+- **Ticari Lisans:** Senkron'u kapalı kaynaklı veya ticari bir ürüne/hizmete AGPLv3 yükümlülükleri olmadan dahil etmek isterseniz ticari lisans için **wispeldev@gmail.com** adresinden iletişime geçebilirsiniz.

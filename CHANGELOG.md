@@ -11,4 +11,4 @@ All notable changes to **Senkron** will be documented in this file.
 - **Instant Two-Way Shared Clipboard & Auto Screenshot Sync:** Automatic background clipboard and screenshot relay in both directions (Phone <-> PC).
 - **Screen Mirroring, Real 2nd Display Mode & Two-Way Remote Control:** 60 FPS H.264 adaptive streaming, virtual monitor (`MttVDD`) script installer, low-latency PC audio streaming, touch/keyboard PC control, and PC-to-phone remote navigation.
 - **Live Notes & File Transfer:** Lamport-clock LWW synced note cards and 256 KiB chunked SHA-256 verified file transfers.
-- **Open-Source Infrastructure:** GitHub Actions CI (Windows Rust + Android Lint/Build), `README.md` (EN) & `README.tr.md` (TR) with annotated screenshots, `SECURITY.md`, `CONTRIBUTING.md`, `llms.txt`, and MIT License.
+- **Open-Source Infrastructure:** GitHub Actions CI (Windows Rust + Android Lint/Build), `README.md` (EN) & `README.tr.md` (TR) with annotated screenshots, `SECURITY.md`, `CONTRIBUTING.md`, `llms.txt`, and GNU AGPLv3 + Commercial dual licensing.

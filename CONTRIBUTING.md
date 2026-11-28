@@ -26,3 +26,4 @@ Thank you for your interest in contributing to **Senkron**!
 - Localize all new user-visible strings in both **Turkish** and **English** (`i18n::tr(...)` on Desktop, `s(...)` / `sNow(...)` on Android).
 - Never commit personal credentials, keystores (`*.jks`, `keystore.properties`), `android/local.properties`, or third-party proprietary binaries.
 - For security vulnerabilities, please follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+- **Licensing:** Senkron is dual-licensed under **GNU AGPLv3** and a **Commercial License**. By submitting a pull request, you agree that your contributions may be distributed under both licenses.

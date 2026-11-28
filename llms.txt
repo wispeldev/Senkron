@@ -24,4 +24,4 @@ Senkron is an open-source, local-first, privacy-respecting alternative to Micros
 - [DESIGN.md](DESIGN.md): Visual design system (Warm Paper editorial palette, typography, components).
 - [SECURITY.md](SECURITY.md): Security model, E2EE details, vulnerability disclosure policy.
 - [CHANGELOG.md](CHANGELOG.md): Release history.
-- [LICENSE](LICENSE): MIT License.
+- [LICENSE](LICENSE): Dual-licensed under GNU AGPLv3 (open-source) and Commercial License (contact wispeldev@gmail.com).
