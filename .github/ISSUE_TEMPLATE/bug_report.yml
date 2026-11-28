@@ -1,0 +1,45 @@
+name: Bug Report
+description: Report a bug in Senkron Desktop or Android
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Affected Platform
+      options:
+        - Windows Desktop
+        - Android
+        - Both (Windows + Android)
+    validations:
+      required: true
+  - type: dropdown
+    id: transport
+    attributes:
+      label: Connection Transport
+      options:
+        - USB
+        - Wi-Fi (LAN)
+        - Remote P2P (Off-Wi-Fi / Mobile Data)
+        - Bluetooth
+        - Not applicable
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      description: Clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Senkron on Windows and Android
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: OS & App Versions
+      placeholder: "e.g. Windows 11 24H2, Android 15, Senkron v1.1.0"

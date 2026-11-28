@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Senkron</string>
+    <string name="accessibility_service_description">Senkron arka plandayken kopyaladığınız metinlerin bağlı bilgisayarınıza otomatik aktarılmasını sağlar.</string>
+</resources>

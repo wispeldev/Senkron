@@ -1,0 +1,104 @@
+package com.senkron.app.sync
+
+import android.content.Context
+import android.graphics.PixelFormat
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+
+class ClipboardOverlayReader(
+    private val appContext: Context,
+    private val mainHandler: Handler = Handler(Looper.getMainLooper()),
+    private val onWindowFocused: () -> Unit,
+) {
+    @Volatile
+    private var busy = false
+
+    fun probeClipboardInFocus(): Boolean {
+        val accessibilityService = SenkronClipboardAccessibilityService.activeInstance()
+        val overlayContext: Context
+        val overlayType: Int
+
+        if (accessibilityService != null) {
+            overlayContext = accessibilityService
+            overlayType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else if (Settings.canDrawOverlays(appContext)) {
+            overlayContext = appContext
+            overlayType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            return false
+        }
+
+        if (busy) return false
+        busy = true
+
+        mainHandler.post {
+            val wm = overlayContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            if (wm == null) {
+                busy = false
+                return@post
+            }
+
+            var removed = false
+            var handledFocus = false
+            lateinit var probeView: View
+
+            val cleanup = {
+                if (!removed) {
+                    removed = true
+                    try {
+                        wm.removeViewImmediate(probeView)
+                    } catch (_: Exception) {
+                        try {
+                            wm.removeView(probeView)
+                        } catch (_: Exception) {
+                        }
+                    }
+                    busy = false
+                }
+            }
+
+            probeView = object : View(overlayContext) {
+                override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+                    super.onWindowFocusChanged(hasWindowFocus)
+                    if (hasWindowFocus && !handledFocus && !removed) {
+                        handledFocus = true
+                        try {
+                            onWindowFocused()
+                        } finally {
+                            // Defer removal to the next Looper tick so ViewRootImpl.handleWindowFocusChanged
+                            // finishes reading mView.getLayoutParams() before mView becomes null.
+                            mainHandler.post { cleanup() }
+                        }
+                    }
+                }
+            }
+
+            val params = WindowManager.LayoutParams(
+                1,
+                1,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 0
+                y = 0
+            }
+
+            try {
+                wm.addView(probeView, params)
+                mainHandler.postDelayed({ cleanup() }, 450L)
+            } catch (_: Exception) {
+                removed = true
+                busy = false
+            }
+        }
+        return true
+    }
+}

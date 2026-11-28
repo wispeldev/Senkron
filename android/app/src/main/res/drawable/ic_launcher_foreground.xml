@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back note card (Warm Paper) -->
+    <path
+        android:fillColor="#F7F6F2"
+        android:pathData="M33,25 H55 A7,7 0 0,1 62,32 V62 A7,7 0 0,1 55,69 H33 A7,7 0 0,1 26,62 V32 A7,7 0 0,1 33,25 Z" />
+    <path
+        android:fillColor="#71717A"
+        android:pathData="M33.75,34 H50.25 A1.75,1.75 0 0,1 52,35.75 A1.75,1.75 0 0,1 50.25,37.5 H33.75 A1.75,1.75 0 0,1 32,35.75 A1.75,1.75 0 0,1 33.75,34 Z" />
+    <path
+        android:fillColor="#C8C4BA"
+        android:pathData="M33.75,42 H44.25 A1.75,1.75 0 0,1 46,43.75 A1.75,1.75 0 0,1 44.25,45.5 H33.75 A1.75,1.75 0 0,1 32,43.75 A1.75,1.75 0 0,1 33.75,42 Z" />
+    <!-- Front interlocking card (Burnt Terracotta) -->
+    <path
+        android:fillColor="#C85A32"
+        android:pathData="M53,39 H75 A7,7 0 0,1 82,46 V76 A7,7 0 0,1 75,83 H53 A7,7 0 0,1 46,76 V46 A7,7 0 0,1 53,39 Z" />
+    <!-- Bidirectional sync arrows -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M55,56 H71 M67,51.5 L71.5,56 L67,60.5"
+        android:strokeWidth="4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M73,68 H57 M61,63.5 L56.5,68 L61,72.5"
+        android:strokeWidth="4"
+        android:strokeColor="#FBF6EC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

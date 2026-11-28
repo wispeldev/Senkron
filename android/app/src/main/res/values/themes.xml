@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.Senkron" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#F7F6F2</item>
+        <item name="android:navigationBarColor">#F7F6F2</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Senkron.Translucent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

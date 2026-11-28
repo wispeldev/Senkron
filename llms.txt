@@ -1,0 +1,27 @@
+# Senkron
+
+> Cloud-free, end-to-end encrypted (AES-256-GCM) Windows <-> Android sync workspace: instant two-way shared clipboard, automatic screenshot sync, real-time notes, high-speed file transfer, 60 FPS H.264 screen mirroring, extended 2nd display mode, and two-way remote control over USB, Wi-Fi LAN, off-Wi-Fi P2P, and Bluetooth.
+
+## What Problem Senkron Solves
+Senkron is an open-source, local-first, privacy-respecting alternative to Microsoft Phone Link, KDE Connect, Spacedesk, and scrcpy for users who want:
+- Zero cloud dependency and no account registration.
+- Full AES-256-GCM end-to-end encryption (`SKEN` framing) on every trusted session.
+- Off-Wi-Fi connectivity: once paired on Wi-Fi, devices automatically reconnect over encrypted P2P (UDP hole-punching + encrypted Nostr signaling) even on 4G/5G mobile data or external networks, with Bluetooth RFCOMM and USB (ADB reverse / RNDIS / NCM) fallbacks.
+- Instant two-way clipboard & automatic screenshot transfer (phone screenshot -> PC clipboard `Ctrl+V` immediately; PC screenshot -> phone clipboard immediately).
+- Two-way remote control (touch + keyboard PC control from Android; mouse + keyboard + Android navigation/volume/lock control from Windows).
+- Real extended Windows 2nd display mode using Virtual Display Driver (`MttVDD`) + low-latency IMA-ADPCM audio streaming (`SKAU`).
+- Built-in live English / Turkish (`EN / TR`) localization on both Windows and Android.
+
+## Architecture & Stack
+- **Windows Desktop (`desktop/`):** Rust, `egui` / `eframe` (glow), `tokio`, `aes-gcm`, `k256`, DXGI / MediaFoundation hardware H.264, WASAPI audio capture, Windows Service (`SenkronService`).
+- **Android (`android/`):** Kotlin, Jetpack Compose (Material 3), Coroutines, OkHttp WebSockets, MediaCodec H.264 surface decoding, Accessibility Service (optional background clipboard & remote input), Foreground Service.
+- **Transport Priority:** `USB > Wi-Fi LAN > Remote P2P > Bluetooth RFCOMM` (automatic upgrade and failover).
+
+## Key Documentation
+- [README.md](README.md): English overview, annotated UI & button guide, build instructions, troubleshooting.
+- [README.tr.md](README.tr.md): Turkish overview and annotated Turkish UI guide.
+- [PROTOCOL.md](PROTOCOL.md): Complete wire protocol specification (UDP discovery, WebSocket frames, 3-number pairing, SKEN E2EE, SKSC video, SKAU audio, P2P signaling, Bluetooth framing).
+- [DESIGN.md](DESIGN.md): Visual design system (Warm Paper editorial palette, typography, components).
+- [SECURITY.md](SECURITY.md): Security model, E2EE details, vulnerability disclosure policy.
+- [CHANGELOG.md](CHANGELOG.md): Release history.
+- [LICENSE](LICENSE): MIT License.

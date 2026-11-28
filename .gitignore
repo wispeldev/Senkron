@@ -1,0 +1,35 @@
+# Rust / Desktop build artifacts
+desktop/target/
+*.prev*.exe
+*.pdb
+
+# Android / Gradle build artifacts & local SDK config
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# Downloaded third-party driver binaries (fetched via drivers/vdd/install_vdd.ps1)
+drivers/vdd/MttVDD.dll
+drivers/vdd/MttVDD.inf
+drivers/vdd/mttvdd.cat
+drivers/vdd/devcon.exe
+drivers/vdd/*.zip
+
+# Environment & secrets
+.env
+.env.*
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini

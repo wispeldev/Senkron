@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Senkron</string>
+    <string name="accessibility_service_description">Allows Senkron to automatically sync copied text in the background and enable remote control from your paired PC.</string>
+</resources>
