@@ -26,9 +26,11 @@ import java.util.Locale
 class SenkronClipboardAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var lastTriggerElapsedMs = 0L
+    private var lastSelectionTriggerElapsedMs = 0L
+    private var lastStrongTriggerElapsedMs = 0L
     private var hadNonEmptySelection = false
     private var pendingCueRunnable: Runnable? = null
+    private var pendingFollowupRunnable: Runnable? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -42,6 +44,8 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         ScreenDimController.clear()
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingCueRunnable = null
+        pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingFollowupRunnable = null
         return super.onUnbind(intent)
     }
 
@@ -52,6 +56,8 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         ScreenDimController.clear()
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingCueRunnable = null
+        pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingFollowupRunnable = null
         super.onDestroy()
     }
 
@@ -74,6 +80,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
         val eventType = event.eventType
         var shouldProbe = false
+        var strongCue = false
 
         @SuppressLint("SwitchIntDef")
         when (eventType) {
@@ -89,68 +96,71 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             }
 
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
-                val src = try {
-                    event.source
-                } catch (_: Exception) {
-                    null
-                }
-                val parent = try {
-                    src?.parent
-                } catch (_: Exception) {
-                    null
-                }
-                val eventCue = buildString {
-                    event.contentDescription?.let { append(it).append(' ') }
-                    for (t in event.text) {
-                        append(t).append(' ')
+                val src = safeEventSource(event)
+                val cueBuilder = StringBuilder()
+                appendEventText(event, cueBuilder)
+                if (src != null) {
+                    collectSubtreeCues(src, cueBuilder, maxDepth = 4, budget = intArrayOf(24))
+                    val parent = try {
+                        src.parent
+                    } catch (_: Exception) {
+                        null
                     }
-                    src?.contentDescription?.let { append(it).append(' ') }
-                    src?.text?.let { append(it).append(' ') }
-                    parent?.contentDescription?.let { append(it).append(' ') }
-                    parent?.text?.let { append(it).append(' ') }
-                }.lowercase(Locale.ROOT)
-                val resId = try {
-                    src?.viewIdResourceName?.lowercase(Locale.ROOT).orEmpty()
-                } catch (_: Exception) {
-                    ""
+                    if (parent != null) {
+                        parent.contentDescription?.let { cueBuilder.append(it).append(' ') }
+                        parent.text?.let { cueBuilder.append(it).append(' ') }
+                        try {
+                            parent.viewIdResourceName?.let { cueBuilder.append(it).append(' ') }
+                        } catch (_: Exception) {
+                        }
+                    }
                 }
-                if (hasCopyCue(eventCue) || resId.contains("copy") || resId.contains("cut")) {
+                val lowerCue = cueBuilder.toString().lowercase(Locale.ROOT)
+                if (hasCopyCue(lowerCue)) {
                     hadNonEmptySelection = false
                     shouldProbe = true
+                    strongCue = true
                 }
             }
 
             AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED,
+            AccessibilityEvent.TYPE_ANNOUNCEMENT,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                val eventCue = buildString {
-                    event.contentDescription?.let { append(it).append(' ') }
-                    for (t in event.text) {
-                        append(t).append(' ')
-                    }
-                }.lowercase(Locale.ROOT)
-                if (hasCopyCue(eventCue)) {
+                val cueBuilder = StringBuilder()
+                appendEventText(event, cueBuilder)
+                val src = safeEventSource(event)
+                if (src != null) {
+                    collectSubtreeCues(src, cueBuilder, maxDepth = 3, budget = intArrayOf(16))
+                }
+                val lowerCue = cueBuilder.toString().lowercase(Locale.ROOT)
+                if (hasCopyConfirmationCue(lowerCue) || (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && hasCopyCue(lowerCue))) {
                     shouldProbe = true
+                    strongCue = true
                 }
             }
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                // Android 13+ SystemUI clipboard confirmation overlay ("Copied" / "Kopyalandı")
-                if (lowerPkg == "com.android.systemui" || lowerPkg.contains("clipboard")) {
-                    val src = try {
-                        event.source
-                    } catch (_: Exception) {
-                        null
+                // Fast check for Android 13+ SystemUI clipboard chip AND in-app copy snackbars
+                // (e.g. X/Twitter "Bağlantı panoya kopyalandı", Chrome/WhatsApp "Copied to clipboard").
+                val cueBuilder = StringBuilder()
+                appendEventText(event, cueBuilder)
+                val isSystemClip = lowerPkg == "com.android.systemui" || lowerPkg.contains("clipboard")
+                if (cueBuilder.isEmpty() || isSystemClip) {
+                    val src = safeEventSource(event)
+                    if (src != null) {
+                        collectSubtreeCues(
+                            src,
+                            cueBuilder,
+                            maxDepth = if (isSystemClip) 3 else 2,
+                            budget = intArrayOf(if (isSystemClip) 16 else 8),
+                        )
                     }
-                    val eventCue = buildString {
-                        event.contentDescription?.let { append(it).append(' ') }
-                        for (t in event.text) {
-                            append(t).append(' ')
-                        }
-                        src?.contentDescription?.let { append(it).append(' ') }
-                        src?.text?.let { append(it).append(' ') }
-                    }.lowercase(Locale.ROOT)
-                    if (hasCopyCue(eventCue)) {
+                }
+                if (cueBuilder.isNotEmpty()) {
+                    val lowerCue = cueBuilder.toString().lowercase(Locale.ROOT)
+                    if (hasCopyConfirmationCue(lowerCue) || (isSystemClip && hasCopyCue(lowerCue))) {
                         shouldProbe = true
+                        strongCue = true
                     }
                 }
             }
@@ -159,15 +169,32 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         if (!shouldProbe) return
 
         val now = SystemClock.elapsedRealtime()
-        if (now - lastTriggerElapsedMs < 500L) return
-        lastTriggerElapsedMs = now
+        if (strongCue) {
+            if (now - lastStrongTriggerElapsedMs < 350L) return
+            lastStrongTriggerElapsedMs = now
+        } else {
+            if (now - lastSelectionTriggerElapsedMs < 500L) return
+            lastSelectionTriggerElapsedMs = now
+        }
 
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
+
         val runnable = Runnable {
             engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
         }
         pendingCueRunnable = runnable
-        mainHandler.postDelayed(runnable, 150L)
+        mainHandler.postDelayed(runnable, 140L)
+
+        // Strong copy cues (e.g. "Copy link" in X/Chrome share sheets) sometimes commit the clipboard
+        // asynchronously after dismissing the sheet; schedule one safety follow-up probe.
+        if (strongCue) {
+            val followup = Runnable {
+                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
+            }
+            pendingFollowupRunnable = followup
+            mainHandler.postDelayed(followup, 650L)
+        }
     }
 
     override fun onInterrupt() = Unit
@@ -309,13 +336,67 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun safeEventSource(event: AccessibilityEvent): AccessibilityNodeInfo? {
+        return try {
+            event.source
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun appendEventText(event: AccessibilityEvent, out: StringBuilder) {
+        event.contentDescription?.let { out.append(it).append(' ') }
+        for (t in event.text) {
+            out.append(t).append(' ')
+        }
+    }
+
+    private fun collectSubtreeCues(
+        node: AccessibilityNodeInfo,
+        out: StringBuilder,
+        maxDepth: Int,
+        budget: IntArray,
+    ) {
+        if (budget[0] <= 0) return
+        budget[0]--
+        node.contentDescription?.let { out.append(it).append(' ') }
+        node.text?.let { out.append(it).append(' ') }
+        try {
+            node.viewIdResourceName?.let { out.append(it).append(' ') }
+        } catch (_: Exception) {
+        }
+        if (maxDepth <= 0 || budget[0] <= 0) return
+        val count = try {
+            node.childCount
+        } catch (_: Exception) {
+            0
+        }
+        for (i in 0 until count) {
+            if (budget[0] <= 0) break
+            val child = try {
+                node.getChild(i)
+            } catch (_: Exception) {
+                null
+            } ?: continue
+            collectSubtreeCues(child, out, maxDepth - 1, budget)
+        }
+    }
+
     private fun hasCopyCue(lowerText: String): Boolean {
         return lowerText.contains("kopya") ||
             lowerText.contains("copy") ||
+            lowerText.contains("copied") ||
             lowerText.contains("kes") ||
             lowerText.contains("cut") ||
             lowerText.contains("pano") ||
             lowerText.contains("clip")
+    }
+
+    private fun hasCopyConfirmationCue(lowerText: String): Boolean {
+        return lowerText.contains("kopyaland") ||
+            lowerText.contains("panoya") ||
+            lowerText.contains("copied") ||
+            lowerText.contains("to clipboard")
     }
 
     companion object {

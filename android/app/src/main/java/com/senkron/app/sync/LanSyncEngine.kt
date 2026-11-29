@@ -432,7 +432,7 @@ class LanSyncEngine(context: Context) {
     @Volatile
     private var lastObservedScreenshotUri: String? = null
 
-    private val silentOverlayGate = SilentClipboardCooldownGate(cooldownMs = 700L)
+    private val silentOverlayGate = SilentClipboardCooldownGate(cooldownMs = 300L)
 
     private val clipboardOverlayReader = ClipboardOverlayReader(
         appContext = appContext,

@@ -12,7 +12,7 @@ import android.view.WindowManager
 class ClipboardOverlayReader(
     private val appContext: Context,
     private val mainHandler: Handler = Handler(Looper.getMainLooper()),
-    private val onWindowFocused: () -> Unit,
+    private val onWindowFocused: () -> Boolean,
 ) {
     @Volatile
     private var busy = false
@@ -68,12 +68,26 @@ class ClipboardOverlayReader(
                     super.onWindowFocusChanged(hasWindowFocus)
                     if (hasWindowFocus && !handledFocus && !removed) {
                         handledFocus = true
+                        var pushed = false
                         try {
-                            onWindowFocused()
-                        } finally {
-                            // Defer removal to the next Looper tick so ViewRootImpl.handleWindowFocusChanged
-                            // finishes reading mView.getLayoutParams() before mView becomes null.
+                            pushed = onWindowFocused()
+                        } catch (_: Exception) {
+                        }
+                        if (pushed) {
                             mainHandler.post { cleanup() }
+                        } else {
+                            // Some apps (e.g. X/Chrome share sheets) commit setPrimaryClip slightly
+                            // after the tap/dismiss animation; retry once while we still hold focus.
+                            mainHandler.postDelayed({
+                                if (!removed) {
+                                    try {
+                                        onWindowFocused()
+                                    } catch (_: Exception) {
+                                    } finally {
+                                        cleanup()
+                                    }
+                                }
+                            }, 160L)
                         }
                     }
                 }
@@ -102,7 +116,7 @@ class ClipboardOverlayReader(
             try {
                 wm.addView(probeView, params)
                 probeView.requestFocus()
-                mainHandler.postDelayed({ cleanup() }, 450L)
+                mainHandler.postDelayed({ cleanup() }, 600L)
             } catch (_: Exception) {
                 removed = true
                 busy = false
