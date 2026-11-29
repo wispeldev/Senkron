@@ -430,6 +430,9 @@ class LanSyncEngine(context: Context) {
     private var lastLocalPushedContentHash: String? = null
 
     @Volatile
+    private var lastSeenClipTimestamp: Long = 0L
+
+    @Volatile
     private var lastObservedScreenshotUri: String? = null
 
     private val silentOverlayGate = SilentClipboardCooldownGate(cooldownMs = 300L)
@@ -926,21 +929,29 @@ class LanSyncEngine(context: Context) {
         pushCurrentSystemClipboardInternal(onlyIfChanged = true)
     }
 
-    fun handleBackgroundClipboardCue(allowSilentOverlayFallback: Boolean) {
+    fun handleBackgroundClipboardCue(
+        allowSilentOverlayFallback: Boolean,
+        retryIfUnchanged: Boolean = true,
+    ) {
         if (!_autoClipboardSync.value || !sessionTrustedFlag) return
-        val clip = try {
-            clipboardManager?.primaryClip
+        val desc = try {
+            clipboardManager?.primaryClipDescription
         } catch (_: Exception) {
             null
         }
-        if (clip != null && clip.itemCount > 0) {
+        if (desc != null) {
+            // We already have clipboard access in the current context; check timestamp without toast first.
+            val ts = desc.timestamp
+            if (ts > 0L && ts == lastSeenClipTimestamp) {
+                return
+            }
             pushCurrentSystemClipboardInternal(onlyIfChanged = true)
             return
         }
         if (!allowSilentOverlayFallback) return
         if (!silentOverlayGate.tryAcquire(SystemClock.elapsedRealtime())) return
 
-        clipboardOverlayReader.probeClipboardInFocus()
+        clipboardOverlayReader.probeClipboardInFocus(retryIfUnchanged = retryIfUnchanged)
     }
 
     fun pushClipboardImageUriAsync(uri: Uri, label: String = "Paylaşılan görsel") {
@@ -950,12 +961,25 @@ class LanSyncEngine(context: Context) {
     }
 
     fun pushCurrentSystemClipboardInternal(onlyIfChanged: Boolean): Boolean {
+        val desc = try {
+            clipboardManager?.primaryClipDescription
+        } catch (_: Exception) {
+            null
+        }
+        val clipTimestamp = desc?.timestamp ?: 0L
+        if (onlyIfChanged && clipTimestamp > 0L && clipTimestamp == lastSeenClipTimestamp) {
+            return false
+        }
+
         val clip = try {
             clipboardManager?.primaryClip
         } catch (_: Exception) {
             null
         } ?: return false
         if (clip.itemCount == 0) return false
+        if (clipTimestamp > 0L) {
+            lastSeenClipTimestamp = clipTimestamp
+        }
 
         val item = clip.getItemAt(0)
         val uri = item.uri
@@ -1007,6 +1031,8 @@ class LanSyncEngine(context: Context) {
                     clipboardManager?.setPrimaryClip(
                         ClipData.newUri(appContext.contentResolver, "Senkron Görsel", uri),
                     )
+                    val ts = clipboardManager?.primaryClipDescription?.timestamp ?: 0L
+                    if (ts > 0L) lastSeenClipTimestamp = ts
                 } catch (_: Exception) {
                 }
             }
@@ -1020,6 +1046,8 @@ class LanSyncEngine(context: Context) {
             mainHandler.post {
                 try {
                     clipboardManager?.setPrimaryClip(ClipData.newPlainText("Senkron", item.content))
+                    val ts = clipboardManager?.primaryClipDescription?.timestamp ?: 0L
+                    if (ts > 0L) lastSeenClipTimestamp = ts
                 } catch (_: Exception) {
                 }
             }

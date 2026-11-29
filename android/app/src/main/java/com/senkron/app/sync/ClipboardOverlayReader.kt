@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -18,7 +19,7 @@ class ClipboardOverlayReader(
     @Volatile
     private var busy = false
 
-    fun probeClipboardInFocus(): Boolean {
+    fun probeClipboardInFocus(retryIfUnchanged: Boolean = true): Boolean {
         val accessibilityService = SenkronClipboardAccessibilityService.activeInstance()
         val overlayContext: Context
         val overlayType: Int
@@ -32,6 +33,7 @@ class ClipboardOverlayReader(
             overlayContext = accessibilityService
             overlayType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         } else {
+            Log.d(TAG, "probe skipped: no overlay permission and no accessibility service")
             return false
         }
 
@@ -79,7 +81,7 @@ class ClipboardOverlayReader(
                             pushed = onWindowFocused()
                         } catch (_: Exception) {
                         }
-                        if (pushed) {
+                        if (pushed || !retryIfUnchanged) {
                             mainHandler.post { cleanup() }
                         } else {
                             // Some apps (e.g. X/Chrome share sheets) commit setPrimaryClip slightly
@@ -122,8 +124,9 @@ class ClipboardOverlayReader(
             try {
                 wm.addView(probeView, params)
                 probeView.requestFocus()
-                mainHandler.postDelayed({ cleanup() }, 600L)
-            } catch (_: Exception) {
+                mainHandler.postDelayed({ cleanup() }, if (retryIfUnchanged) 600L else 320L)
+            } catch (e: Exception) {
+                Log.w(TAG, "probe addView failed: ${e.message}")
                 removed = true
                 lastProbeFinishedElapsedMs = SystemClock.elapsedRealtime()
                 probingNow = false
@@ -134,6 +137,8 @@ class ClipboardOverlayReader(
     }
 
     companion object {
+        private const val TAG = "SenkronClip"
+
         @Volatile
         private var probingNow: Boolean = false
 

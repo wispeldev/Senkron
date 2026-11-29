@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.DisplayMetrics
+import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -29,8 +30,12 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSelectionTriggerElapsedMs = 0L
     private var lastStrongTriggerElapsedMs = 0L
+    private var lastSpeculativeTriggerElapsedMs = 0L
+    private var lastLongClickElapsedMs = 0L
     private var lastWindowCloseTriggerElapsedMs = 0L
+    private var lastForegroundPkg: String? = null
     private var prevAppWindowIds: Set<Int> = emptySet()
+    private var prevSystemWindowIds: Set<Int> = emptySet()
     private var hadNonEmptySelection = false
     private var pendingCueRunnable: Runnable? = null
     private var pendingFollowupRunnable: Runnable? = null
@@ -91,11 +96,21 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             return
         }
 
+        val now = SystemClock.elapsedRealtime()
         var shouldProbe = false
         var strongCue = false
+        var probeReason = ""
 
         @SuppressLint("SwitchIntDef")
         when (eventType) {
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> {
+                // Arm a 12-second window: after long-pressing a message/link in SMS, WhatsApp,
+                // Chrome, etc., the very next tap (even on an icon-only toolbar button with no
+                // text or contentDescription) will trigger a zero-toast timestamp check.
+                lastLongClickElapsedMs = now
+                return
+            }
+
             AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
                 val from = event.fromIndex
                 val to = event.toIndex
@@ -104,6 +119,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                 } else if (hadNonEmptySelection && from >= 0 && from == to) {
                     hadNonEmptySelection = false
                     shouldProbe = true
+                    probeReason = "selection_collapsed"
                 }
             }
 
@@ -132,6 +148,17 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     hadNonEmptySelection = false
                     shouldProbe = true
                     strongCue = true
+                    probeReason = "click_copy_cue"
+                } else if (now - lastLongClickElapsedMs < 12_000L || hadNonEmptySelection) {
+                    // User recently long-pressed or had active text selection (e.g. SMS message
+                    // bubble -> icon-only copy button in contextual action bar).
+                    hadNonEmptySelection = false
+                    shouldProbe = true
+                    probeReason = "click_after_long_press"
+                } else if (!isImeVisible() && isActionOrMenuNode(event, src)) {
+                    // Tapped a toolbar/menu/chip/link-action/icon button while keyboard is closed.
+                    shouldProbe = true
+                    probeReason = "click_action_node"
                 }
             }
 
@@ -148,6 +175,22 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                 if (hasCopyConfirmationCue(lowerCue) || (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && hasCopyCue(lowerCue))) {
                     shouldProbe = true
                     strongCue = true
+                    probeReason = "confirmation_cue"
+                } else if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+                    cueBuilder.isNotEmpty() &&
+                    !isImeVisible()
+                ) {
+                    // Any Toast or accessibility announcement while keyboard is closed (e.g. SMS
+                    // "Bağlantı kaydedildi", "Metin alındı", localized copy confirmation).
+                    shouldProbe = true
+                    probeReason = "toast_or_announcement"
+                } else if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !pkg.isNullOrBlank()) {
+                    val prevPkg = lastForegroundPkg
+                    lastForegroundPkg = pkg
+                    if (prevPkg != null && prevPkg != pkg && !isImeVisible()) {
+                        shouldProbe = true
+                        probeReason = "app_switch:$prevPkg->$pkg"
+                    }
                 }
             }
 
@@ -173,6 +216,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     if (hasCopyConfirmationCue(lowerCue) || (isSystemClip && hasCopyCue(lowerCue))) {
                         shouldProbe = true
                         strongCue = true
+                        probeReason = "content_copy_cue"
                     }
                 }
             }
@@ -180,33 +224,46 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
         if (!shouldProbe) return
 
-        val now = SystemClock.elapsedRealtime()
         if (strongCue) {
             if (now - lastStrongTriggerElapsedMs < 350L) return
             lastStrongTriggerElapsedMs = now
-        } else {
+        } else if (probeReason == "selection_collapsed") {
             if (now - lastSelectionTriggerElapsedMs < 500L) return
             lastSelectionTriggerElapsedMs = now
+        } else {
+            if (now - lastSpeculativeTriggerElapsedMs < 650L) return
+            lastSpeculativeTriggerElapsedMs = now
         }
 
+        Log.d(TAG, "trigger probe reason=$probeReason strong=$strongCue pkg=$pkg")
+        scheduleProbe(engine, strongCue = strongCue)
+    }
+
+    private fun scheduleProbe(engine: LanSyncEngine, strongCue: Boolean) {
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
 
+        val firstDelay = if (strongCue) 140L else 180L
         val runnable = Runnable {
-            engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
+            engine.handleBackgroundClipboardCue(
+                allowSilentOverlayFallback = true,
+                retryIfUnchanged = strongCue,
+            )
         }
         pendingCueRunnable = runnable
-        mainHandler.postDelayed(runnable, 140L)
+        mainHandler.postDelayed(runnable, firstDelay)
 
-        // Strong copy cues (e.g. "Copy link" in X/Chrome share sheets) sometimes commit the clipboard
-        // asynchronously after dismissing the sheet; schedule one safety follow-up probe.
-        if (strongCue) {
-            val followup = Runnable {
-                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
-            }
-            pendingFollowupRunnable = followup
-            mainHandler.postDelayed(followup, 650L)
+        // Some apps (X/Chrome/SMS share sheets & link menus) commit setPrimaryClip asynchronously
+        // slightly after the tap or sheet dismiss animation; schedule one silent follow-up check.
+        val followupDelay = if (strongCue) 650L else 550L
+        val followup = Runnable {
+            engine.handleBackgroundClipboardCue(
+                allowSilentOverlayFallback = true,
+                retryIfUnchanged = false,
+            )
         }
+        pendingFollowupRunnable = followup
+        mainHandler.postDelayed(followup, followupDelay)
     }
 
     override fun onInterrupt() = Unit
@@ -350,13 +407,6 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
     private fun handleWindowsChanged(engine: LanSyncEngine) {
         val now = SystemClock.elapsedRealtime()
-        // Never react to our own 1x1 ClipboardOverlayReader window opening/closing
-        if (ClipboardOverlayReader.isCurrentlyProbing() ||
-            now - ClipboardOverlayReader.lastProbeFinishedElapsedMs < 1500L
-        ) {
-            return
-        }
-
         val currentWindows = try {
             windows
         } catch (_: Exception) {
@@ -365,50 +415,116 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
         var ownAppVisible = false
         val currentAppIds = HashSet<Int>(currentWindows.size)
+        val currentSystemIds = HashSet<Int>(currentWindows.size)
         for (w in currentWindows) {
-            if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
-                val rootPkg = try {
-                    w.root?.packageName?.toString()
-                } catch (_: Exception) {
-                    null
+            when (w.type) {
+                AccessibilityWindowInfo.TYPE_APPLICATION -> {
+                    val rootPkg = try {
+                        w.root?.packageName?.toString()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (rootPkg == packageName) {
+                        ownAppVisible = true
+                    }
+                    currentAppIds.add(w.id)
                 }
-                if (rootPkg == packageName) {
-                    ownAppVisible = true
+
+                AccessibilityWindowInfo.TYPE_SYSTEM -> {
+                    val rootPkg = try {
+                        w.root?.packageName?.toString()
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (rootPkg == "com.android.systemui" || rootPkg == null) {
+                        currentSystemIds.add(w.id)
+                    }
                 }
-                currentAppIds.add(w.id)
             }
         }
 
-        val previousIds = prevAppWindowIds
+        val previousAppIds = prevAppWindowIds
+        val previousSystemIds = prevSystemWindowIds
         prevAppWindowIds = currentAppIds
+        prevSystemWindowIds = currentSystemIds
 
-        if (ownAppVisible || previousIds.size < 2 || currentAppIds.isEmpty()) {
+        // Never react to our own 1x1 ClipboardOverlayReader window opening/closing
+        if (ClipboardOverlayReader.isCurrentlyProbing() ||
+            now - ClipboardOverlayReader.lastProbeFinishedElapsedMs < 1500L
+        ) {
             return
         }
 
-        // Trigger ONLY when an overlay/dialog/sheet window closed while at least one
-        // underlying app window stayed open (e.g. X Share BottomSheet -> X MainActivity).
-        val closedCount = previousIds.count { it !in currentAppIds }
-        val keptUnderlying = currentAppIds.any { it in previousIds }
-        if (closedCount > 0 && keptUnderlying && currentAppIds.size < previousIds.size) {
-            if (now - lastWindowCloseTriggerElapsedMs < 1200L) return
-            lastWindowCloseTriggerElapsedMs = now
-
-            pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
-            pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
-
-            val runnable = Runnable {
-                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
-            }
-            pendingCueRunnable = runnable
-            mainHandler.postDelayed(runnable, 160L)
-
-            val followup = Runnable {
-                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
-            }
-            pendingFollowupRunnable = followup
-            mainHandler.postDelayed(followup, 650L)
+        if (ownAppVisible || currentAppIds.isEmpty()) {
+            return
         }
+
+        // Case 1: An overlay/dialog/sheet window closed while at least one underlying app window
+        // stayed open (e.g. X Dual App Share BottomSheet -> X MainActivity, SMS popup -> Messages).
+        val closedAppOverlay = previousAppIds.size >= 2 &&
+            previousAppIds.any { it !in currentAppIds } &&
+            currentAppIds.any { it in previousAppIds } &&
+            currentAppIds.size < previousAppIds.size
+
+        // Case 2: A new SystemUI window appeared (e.g. Android 13/14/15 SystemUI clipboard
+        // preview overlay, which fires on every copy in any app including SMS and Dual Apps).
+        val newSystemOverlay = previousSystemIds.isNotEmpty() &&
+            currentSystemIds.any { it !in previousSystemIds }
+
+        if (closedAppOverlay || newSystemOverlay) {
+            if (now - lastWindowCloseTriggerElapsedMs < 1000L) return
+            lastWindowCloseTriggerElapsedMs = now
+            Log.d(TAG, "trigger probe reason=windows_changed closedApp=$closedAppOverlay newSys=$newSystemOverlay")
+            scheduleProbe(engine, strongCue = closedAppOverlay)
+        }
+    }
+
+    private fun isImeVisible(): Boolean {
+        return try {
+            windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun isActionOrMenuNode(event: AccessibilityEvent, src: AccessibilityNodeInfo?): Boolean {
+        val sb = StringBuilder()
+        event.className?.let { sb.append(it).append(' ') }
+        if (src != null) {
+            src.className?.let { sb.append(it).append(' ') }
+            try {
+                src.viewIdResourceName?.let { sb.append(it).append(' ') }
+            } catch (_: Exception) {
+            }
+            val parent = try {
+                src.parent
+            } catch (_: Exception) {
+                null
+            }
+            if (parent != null) {
+                parent.className?.let { sb.append(it).append(' ') }
+                try {
+                    parent.viewIdResourceName?.let { sb.append(it).append(' ') }
+                } catch (_: Exception) {
+                }
+            }
+        }
+        val meta = sb.toString().lowercase(Locale.ROOT)
+        return meta.contains("actionmenu") ||
+            meta.contains("menuitem") ||
+            meta.contains("toolbar") ||
+            meta.contains("action_bar") ||
+            meta.contains("actionbar") ||
+            meta.contains("chip") ||
+            meta.contains("copy") ||
+            meta.contains("clip") ||
+            meta.contains("share") ||
+            meta.contains("dialog") ||
+            meta.contains("sheet") ||
+            meta.contains("popup") ||
+            meta.contains("imagebutton") ||
+            meta.contains("link") ||
+            meta.contains("url")
     }
 
     private fun safeEventSource(event: AccessibilityEvent): AccessibilityNodeInfo? {
@@ -475,6 +591,8 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "SenkronClip"
+
         @Volatile
         private var instanceRef: WeakReference<SenkronClipboardAccessibilityService>? = null
 
