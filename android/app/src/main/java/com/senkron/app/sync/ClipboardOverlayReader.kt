@@ -22,12 +22,14 @@ class ClipboardOverlayReader(
         val overlayContext: Context
         val overlayType: Int
 
-        if (accessibilityService != null) {
-            overlayContext = accessibilityService
-            overlayType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
-        } else if (Settings.canDrawOverlays(appContext)) {
+        // Prefer TYPE_APPLICATION_OVERLAY on Android 12+ because TYPE_ACCESSIBILITY_OVERLAY
+        // cannot reliably acquire IME/window focus for ClipboardService reads.
+        if (Settings.canDrawOverlays(appContext)) {
             overlayContext = appContext
             overlayType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else if (accessibilityService != null) {
+            overlayContext = accessibilityService
+            overlayType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         } else {
             return false
         }
@@ -75,24 +77,30 @@ class ClipboardOverlayReader(
                         }
                     }
                 }
+            }.apply {
+                isFocusable = true
+                isFocusableInTouchMode = true
             }
 
+            // Do NOT set FLAG_NOT_FOCUSABLE or FLAG_ALT_FOCUSABLE_IM:
+            // FLAG_ALT_FOCUSABLE_IM inverts focusability when no IME is open, preventing focus gain.
             val params = WindowManager.LayoutParams(
                 1,
                 1,
                 overlayType,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
-                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+                    WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
                 x = 0
                 y = 0
+                alpha = 0f
             }
 
             try {
                 wm.addView(probeView, params)
+                probeView.requestFocus()
                 mainHandler.postDelayed({ cleanup() }, 450L)
             } catch (_: Exception) {
                 removed = true

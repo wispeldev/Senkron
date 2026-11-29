@@ -88,14 +88,21 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             }
 
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
+                val src = try {
+                    event.source
+                } catch (_: Exception) {
+                    null
+                }
                 val eventCue = buildString {
                     event.contentDescription?.let { append(it).append(' ') }
                     for (t in event.text) {
                         append(t).append(' ')
                     }
+                    src?.contentDescription?.let { append(it).append(' ') }
+                    src?.text?.let { append(it).append(' ') }
                 }.lowercase()
                 val resId = try {
-                    event.source?.viewIdResourceName?.lowercase().orEmpty()
+                    src?.viewIdResourceName?.lowercase().orEmpty()
                 } catch (_: Exception) {
                     ""
                 }
@@ -115,6 +122,28 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                 }.lowercase()
                 if (hasCopyCue(eventCue)) {
                     shouldProbe = true
+                }
+            }
+
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                // Android 13+ SystemUI clipboard confirmation overlay ("Copied" / "Kopyalandı")
+                if (lowerPkg == "com.android.systemui" || lowerPkg.contains("clipboard")) {
+                    val src = try {
+                        event.source
+                    } catch (_: Exception) {
+                        null
+                    }
+                    val eventCue = buildString {
+                        event.contentDescription?.let { append(it).append(' ') }
+                        for (t in event.text) {
+                            append(t).append(' ')
+                        }
+                        src?.contentDescription?.let { append(it).append(' ') }
+                        src?.text?.let { append(it).append(' ') }
+                    }.lowercase()
+                    if (hasCopyCue(eventCue)) {
+                        shouldProbe = true
+                    }
                 }
             }
         }
