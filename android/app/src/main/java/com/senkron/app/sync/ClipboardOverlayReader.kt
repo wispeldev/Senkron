@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
@@ -36,10 +37,13 @@ class ClipboardOverlayReader(
 
         if (busy) return false
         busy = true
+        probingNow = true
 
         mainHandler.post {
             val wm = overlayContext.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
             if (wm == null) {
+                probingNow = false
+                lastProbeFinishedElapsedMs = SystemClock.elapsedRealtime()
                 busy = false
                 return@post
             }
@@ -59,6 +63,8 @@ class ClipboardOverlayReader(
                         } catch (_: Exception) {
                         }
                     }
+                    lastProbeFinishedElapsedMs = SystemClock.elapsedRealtime()
+                    probingNow = false
                     busy = false
                 }
             }
@@ -119,9 +125,22 @@ class ClipboardOverlayReader(
                 mainHandler.postDelayed({ cleanup() }, 600L)
             } catch (_: Exception) {
                 removed = true
+                lastProbeFinishedElapsedMs = SystemClock.elapsedRealtime()
+                probingNow = false
                 busy = false
             }
         }
         return true
+    }
+
+    companion object {
+        @Volatile
+        private var probingNow: Boolean = false
+
+        @Volatile
+        var lastProbeFinishedElapsedMs: Long = 0L
+            private set
+
+        fun isCurrentlyProbing(): Boolean = probingNow
     }
 }

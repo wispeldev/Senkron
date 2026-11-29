@@ -19,6 +19,7 @@ import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.senkron.app.SenkronApplication
 import java.lang.ref.WeakReference
 import java.util.Locale
@@ -28,6 +29,8 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSelectionTriggerElapsedMs = 0L
     private var lastStrongTriggerElapsedMs = 0L
+    private var lastWindowCloseTriggerElapsedMs = 0L
+    private var prevAppWindowIds: Set<Int> = emptySet()
     private var hadNonEmptySelection = false
     private var pendingCueRunnable: Runnable? = null
     private var pendingFollowupRunnable: Runnable? = null
@@ -79,6 +82,15 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         if (!engine.autoClipboardSync.value || !engine.sessionTrusted.value) return
 
         val eventType = event.eventType
+
+        // Global Display-0 window-stack watcher: catches Share BottomSheets, context menus,
+        // and copy popups closing even inside Xiaomi Dual Apps (user 999) whose in-window
+        // click events are never forwarded to user 0 accessibility services.
+        if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            handleWindowsChanged(engine)
+            return
+        }
+
         var shouldProbe = false
         var strongCue = false
 
@@ -333,6 +345,69 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             val dm = DisplayMetrics()
             wm.defaultDisplay.getRealMetrics(dm)
             dm.widthPixels.toFloat().coerceAtLeast(1f) to dm.heightPixels.toFloat().coerceAtLeast(1f)
+        }
+    }
+
+    private fun handleWindowsChanged(engine: LanSyncEngine) {
+        val now = SystemClock.elapsedRealtime()
+        // Never react to our own 1x1 ClipboardOverlayReader window opening/closing
+        if (ClipboardOverlayReader.isCurrentlyProbing() ||
+            now - ClipboardOverlayReader.lastProbeFinishedElapsedMs < 1500L
+        ) {
+            return
+        }
+
+        val currentWindows = try {
+            windows
+        } catch (_: Exception) {
+            return
+        }
+
+        var ownAppVisible = false
+        val currentAppIds = HashSet<Int>(currentWindows.size)
+        for (w in currentWindows) {
+            if (w.type == AccessibilityWindowInfo.TYPE_APPLICATION) {
+                val rootPkg = try {
+                    w.root?.packageName?.toString()
+                } catch (_: Exception) {
+                    null
+                }
+                if (rootPkg == packageName) {
+                    ownAppVisible = true
+                }
+                currentAppIds.add(w.id)
+            }
+        }
+
+        val previousIds = prevAppWindowIds
+        prevAppWindowIds = currentAppIds
+
+        if (ownAppVisible || previousIds.size < 2 || currentAppIds.isEmpty()) {
+            return
+        }
+
+        // Trigger ONLY when an overlay/dialog/sheet window closed while at least one
+        // underlying app window stayed open (e.g. X Share BottomSheet -> X MainActivity).
+        val closedCount = previousIds.count { it !in currentAppIds }
+        val keptUnderlying = currentAppIds.any { it in previousIds }
+        if (closedCount > 0 && keptUnderlying && currentAppIds.size < previousIds.size) {
+            if (now - lastWindowCloseTriggerElapsedMs < 1200L) return
+            lastWindowCloseTriggerElapsedMs = now
+
+            pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
+            pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
+
+            val runnable = Runnable {
+                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
+            }
+            pendingCueRunnable = runnable
+            mainHandler.postDelayed(runnable, 160L)
+
+            val followup = Runnable {
+                engine.handleBackgroundClipboardCue(allowSilentOverlayFallback = true)
+            }
+            pendingFollowupRunnable = followup
+            mainHandler.postDelayed(followup, 650L)
         }
     }
 
