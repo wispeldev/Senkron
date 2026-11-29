@@ -117,6 +117,9 @@ class ClipboardOverlayReader(
                 gravity = Gravity.TOP or Gravity.START
                 x = 0
                 y = 0
+                // Prevent WindowManagerService from hiding the soft keyboard (HIDE_UNSPECIFIED_WINDOW)
+                // when this 1x1 probe window briefly takes focus while the user is typing.
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
                 // Must be > 0f: Android 12+ WindowManager refuses focus for alpha == 0f windows
                 alpha = 0.01f
             }
