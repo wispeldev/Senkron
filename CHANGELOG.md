@@ -2,6 +2,20 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.1] - 2026-11-29
+
+### Fixed
+- **Android Background Clipboard on Android 12–15 & Xiaomi Dual Apps (`u999`):**
+  - Switched `ClipboardOverlayReader` to prefer `TYPE_APPLICATION_OVERLAY` over `TYPE_ACCESSIBILITY_OVERLAY`, removed `FLAG_ALT_FOCUSABLE_IM`, and set `alpha = 0.01f` so Android 12+ `WindowManager` reliably grants brief focus for background clipboard reads.
+  - Added recursive child-node cue scanning (`collectSubtreeCues`), `Locale.ROOT` matching, `TYPE_ANNOUNCEMENT` / in-app snackbar detection, async follow-up retry probing, and Display-0 `TYPE_WINDOWS_CHANGED` sheet-close detection so Share → Copy Link works even inside Xiaomi Dual Apps (`user 999`).
+- **Android Background Notification & Battery Usage:**
+  - `SenkronForegroundService` now automatically stops searching and removes its notification after 2 minutes idle in the background when disconnected (`START_NOT_STICKY`).
+  - Added a one-tap **Stop / Durdur** action button directly in the notification and wired live TR/EN localization to all notification strings.
+
+### Changed
+- **Licensing:** Switched from MIT to **GNU AGPLv3 + Commercial Dual License** (`LICENSE`, `README.md`, `README.tr.md`, `CONTRIBUTING.md`, `llms.txt`).
+- **Release Automation:** Added `.github/workflows/release.yml` to automatically build and publish `senkron-desktop.exe` and `Senkron.apk` on version tags (`v*`).
+
 ## [1.1.0] - 2026-11-28
 
 ### Added
