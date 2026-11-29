@@ -498,7 +498,7 @@ pub async fn run_nostr_offer_listener(
         }
 
         let since_sec = (now_epoch_ms() / 1000).saturating_sub(120).max(0) as u64;
-        let sub_id = format!("sk-{}", &self_device_id.chars().take(8).collect::<String>());
+        let sub_id = format!("sk-{}", self_device_id.chars().take(8).collect::<String>());
         let req = serde_json::json!([
             "REQ",
             sub_id,

@@ -2886,6 +2886,7 @@ impl SyncEngine {
                         tune_tcp_stream_for_transport(&stream, usb_info.is_some());
                         let eng = Arc::clone(&engine);
                         tokio::spawn(async move {
+                            #[allow(clippy::result_large_err)]
                             let ws_res = tokio_tungstenite::accept_hdr_async(
                                 stream,
                                 |req: &Request, resp: Response| -> Result<Response, ErrorResponse> {

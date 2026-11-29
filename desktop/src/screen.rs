@@ -1475,7 +1475,7 @@ mod win32 {
             SelectObject(mem_dc, prev_obj);
             let bgra = bgra?;
             let mut rgb = Vec::with_capacity((bgra.len() / 4) * 3);
-            for px in bgra.chunks_exact(4) {
+            for px in bgra.as_chunks::<4>().0 {
                 rgb.push(px[2]);
                 rgb.push(px[1]);
                 rgb.push(px[0]);

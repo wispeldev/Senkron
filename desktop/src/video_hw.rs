@@ -1320,7 +1320,12 @@ impl ScreenStreamEncoder {
         // JPEG fallback path (SIMD jpeg-encoder)
         let pixel_count = (width as usize) * (height as usize);
         self.rgb_scratch.resize(pixel_count * 3, 0);
-        for (src, dst) in bgra.chunks_exact(4).zip(self.rgb_scratch.chunks_exact_mut(3)) {
+        for (src, dst) in bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(self.rgb_scratch.as_chunks_mut::<3>().0.iter_mut())
+        {
             dst[0] = src[2];
             dst[1] = src[1];
             dst[2] = src[0];

@@ -449,21 +449,21 @@ pub fn install_fonts_and_style(ctx: &egui::Context) {
     visuals.faint_bg_color = MUTED_CARD;
     visuals.override_text_color = Some(CHARCOAL_INK);
     visuals.selection.bg_fill = TERRACOTTA_WASH;
-    visuals.selection.stroke = Stroke::new(1.0, BURNT_TERRACOTTA);
+    visuals.selection.stroke = Stroke::new(1.0_f32, BURNT_TERRACOTTA);
     visuals.widgets.noninteractive.bg_fill = PURE_PAPER;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, WHISPER_BORDER);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, CHARCOAL_INK);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
     visuals.widgets.inactive.bg_fill = RECESSED_STONE;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, WHISPER_BORDER);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, CHARCOAL_INK);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
     visuals.widgets.hovered.bg_fill = Color32::from_rgb(0xE7, 0xE3, 0xDA);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0, FOCUSED_STONE_BORDER);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, CHARCOAL_INK);
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, FOCUSED_STONE_BORDER);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
     visuals.widgets.active.bg_fill = TERRACOTTA_WASH;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.5, BURNT_TERRACOTTA);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0, CHARCOAL_INK);
+    visuals.widgets.active.bg_stroke = Stroke::new(1.5_f32, BURNT_TERRACOTTA);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
     visuals.window_rounding = Rounding::same(16.0);
-    visuals.window_stroke = Stroke::new(1.0, WHISPER_BORDER);
+    visuals.window_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
     ctx.set_visuals(visuals);
 }
 
@@ -1322,7 +1322,7 @@ impl eframe::App for SenkronApp {
                 Frame::none()
                     .fill(PURE_PAPER)
                     .inner_margin(Margin::symmetric(20.0, 10.0))
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
             )
             .show(ctx, |ui| {
                 self.render_header(ui);
@@ -1373,7 +1373,7 @@ impl eframe::App for SenkronApp {
                     };
                     Frame::none()
                         .fill(bg)
-                        .stroke(Stroke::new(1.0, border))
+                        .stroke(Stroke::new(1.0_f32, border))
                         .rounding(Rounding::same(12.0))
                         .inner_margin(Margin::symmetric(16.0, 10.0))
                         .show(ui, |ui| {
@@ -1404,7 +1404,7 @@ impl SenkronApp {
                         .color(CHARCOAL_INK),
                 )
                 .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(0.0, 34.0));
                 if ui.add(back_btn).clicked() {
@@ -1511,7 +1511,7 @@ impl SenkronApp {
 
             Frame::none()
                 .fill(pill_bg)
-                .stroke(Stroke::new(1.0, pill_border))
+                .stroke(Stroke::new(1.0_f32, pill_border))
                 .rounding(Rounding::same(255.0))
                 .inner_margin(Margin::symmetric(12.0, 6.0))
                 .show(ui, |ui| {
@@ -1562,7 +1562,7 @@ impl SenkronApp {
                         let search_w = if header_w < 820.0 { 140.0 } else { 210.0 };
                         Frame::none()
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::symmetric(10.0, 6.0))
                             .show(ui, |ui| {
@@ -1614,7 +1614,7 @@ impl SenkronApp {
                             } else {
                                 RECESSED_STONE
                             })
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(btn).clicked() {
@@ -1634,7 +1634,7 @@ impl SenkronApp {
                         .color(CHARCOAL_INK),
                 )
                 .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(38.0, 36.0));
                 if ui
@@ -1656,7 +1656,7 @@ impl SenkronApp {
                         .color(CHARCOAL_INK),
                 )
                 .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(0.0, 36.0));
                 if ui.add(ip_btn).clicked() {
@@ -1788,7 +1788,7 @@ impl SenkronApp {
         let inner_w = (width - 40.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.5, WHISPER_BORDER))
+            .stroke(Stroke::new(1.5_f32, WHISPER_BORDER))
             .rounding(Rounding::same(20.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -1986,7 +1986,7 @@ impl SenkronApp {
         let inner_w = (card_w - 36.0).max(140.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -2041,7 +2041,7 @@ impl SenkronApp {
         let inner_w = (width - 36.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -2067,7 +2067,7 @@ impl SenkronApp {
                     if self.paired_devices.is_empty() {
                         Frame::none()
                             .fill(MUTED_CARD)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(12.0))
                             .inner_margin(Margin::same(14.0))
                             .show(ui, |ui| {
@@ -2089,7 +2089,7 @@ impl SenkronApp {
                                 for dev in &self.paired_devices {
                                     Frame::none()
                                         .fill(MUTED_CARD)
-                                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                                         .rounding(Rounding::same(12.0))
                                         .inner_margin(Margin::same(12.0))
                                         .show(ui, |ui| {
@@ -2233,7 +2233,7 @@ impl SenkronApp {
     ) {
         let resp = Frame::none()
             .fill(bg)
-            .stroke(Stroke::new(1.0, border))
+            .stroke(Stroke::new(1.0_f32, border))
             .rounding(Rounding::same(255.0))
             .inner_margin(Margin::symmetric(10.0, 5.0))
             .show(ui, |ui| {
@@ -2264,7 +2264,7 @@ impl SenkronApp {
 
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::symmetric(18.0, 14.0))
             .show(ui, |ui| {
@@ -2449,7 +2449,7 @@ impl SenkronApp {
                                 )
                                 .fill(TERRACOTTA_WASH)
                                 .stroke(Stroke::new(
-                                    1.0,
+                                    1.0_f32,
                                     Color32::from_rgba_unmultiplied(0xC8, 0x5A, 0x32, 77),
                                 ))
                                 .rounding(Rounding::same(255.0))
@@ -2540,7 +2540,7 @@ impl SenkronApp {
                                     .color(CHARCOAL_INK),
                             )
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 30.0));
                             if ui.add(adv_btn).clicked() {
@@ -2556,7 +2556,7 @@ impl SenkronApp {
         let inner_w = (width - 32.0).max(180.0);
         Frame::none()
             .fill(MUTED_CARD)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2601,7 +2601,7 @@ impl SenkronApp {
         let inner_w = (width - 32.0).max(120.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2662,7 +2662,7 @@ impl SenkronApp {
         let inner_w = (width - 32.0).max(120.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2703,7 +2703,7 @@ impl SenkronApp {
                             .color(CHARCOAL_INK),
                     )
                     .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(8.0))
                     .min_size(Vec2::new(0.0, 30.0));
                     if ui.add(link_btn).clicked() {
@@ -2720,7 +2720,7 @@ impl SenkronApp {
         let card_inner = (width - 32.0).max(120.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2753,7 +2753,7 @@ impl SenkronApp {
                                     .color(btn_fg),
                             )
                             .fill(btn_bg)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 32.0));
                             if ui
@@ -2805,7 +2805,7 @@ impl SenkronApp {
                         };
                         Frame::none()
                             .fill(bg)
-                            .stroke(Stroke::new(1.0, border))
+                            .stroke(Stroke::new(1.0_f32, border))
                             .rounding(Rounding::same(12.0))
                             .inner_margin(Margin::same(12.0))
                             .show(ui, |ui| {
@@ -2850,7 +2850,7 @@ impl SenkronApp {
                 Frame::none()
                     .fill(WARM_PAPER)
                     .inner_margin(Margin::same(14.0))
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
             )
             .show_inside(ui, |ui| {
                 ui.label(
@@ -2924,7 +2924,7 @@ impl SenkronApp {
                     for p in &self.peers {
                         Frame::none()
                             .fill(PURE_PAPER)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::symmetric(10.0, 8.0))
                             .show(ui, |ui| {
@@ -2984,7 +2984,7 @@ impl SenkronApp {
                 Frame::none()
                     .fill(tint_for(&self.editor_color).fill)
                     .inner_margin(Margin::same(18.0))
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
             )
             .show_inside(ui, |ui| {
                 self.render_note_editor(ui);
@@ -3093,9 +3093,9 @@ impl SenkronApp {
                     let selected = self.selected_note_id.as_deref() == Some(&card.id);
                     let tint = tint_for(&card.color);
                     let border_stroke = if selected {
-                        Stroke::new(1.5, BURNT_TERRACOTTA)
+                        Stroke::new(1.5_f32, BURNT_TERRACOTTA)
                     } else {
-                        Stroke::new(1.0, tint.border)
+                        Stroke::new(1.0_f32, tint.border)
                     };
                     let resp = Frame::none()
                         .fill(tint.fill)
@@ -3214,7 +3214,7 @@ impl SenkronApp {
                     rect.center(),
                     8.5,
                     Stroke::new(
-                        if is_curr { 2.0 } else { 1.0 },
+                        if is_curr { 2.0 } else { 1.0_f32 },
                         if is_curr {
                             BURNT_TERRACOTTA
                         } else {
@@ -3349,7 +3349,7 @@ impl SenkronApp {
                 if show_bt_large_warn {
                     Frame::none()
                         .fill(SLATE_WASH)
-                        .stroke(Stroke::new(1.0, SLATE_BORDER))
+                        .stroke(Stroke::new(1.0_f32, SLATE_BORDER))
                         .rounding(Rounding::same(12.0))
                         .inner_margin(Margin::symmetric(14.0, 10.0))
                         .show(ui, |ui| {
@@ -3373,9 +3373,9 @@ impl SenkronApp {
                 }
 
                 let (dz_bg, dz_border) = if is_hovering_file {
-                    (TERRACOTTA_WASH, Stroke::new(2.0, BURNT_TERRACOTTA))
+                    (TERRACOTTA_WASH, Stroke::new(2.0_f32, BURNT_TERRACOTTA))
                 } else {
-                    (PURE_PAPER, Stroke::new(1.5, FOCUSED_STONE_BORDER))
+                    (PURE_PAPER, Stroke::new(1.5_f32, FOCUSED_STONE_BORDER))
                 };
                 Frame::none()
                     .fill(dz_bg)
@@ -3469,7 +3469,7 @@ impl SenkronApp {
                                         .color(CHARCOAL_INK),
                                 )
                                 .fill(RECESSED_STONE)
-                                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(open_dir_btn).clicked() {
@@ -3485,7 +3485,7 @@ impl SenkronApp {
                                         .color(CHARCOAL_INK),
                                 )
                                 .fill(RECESSED_STONE)
-                                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(change_dir_btn).clicked() {
@@ -3513,7 +3513,7 @@ impl SenkronApp {
                                         .color(GRAPHITE_BODY),
                                 )
                                 .fill(PURE_PAPER)
-                                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(reset_dir_btn).clicked() {
@@ -3636,7 +3636,7 @@ impl SenkronApp {
         if active.is_empty() {
             Frame::none()
                 .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(16.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -3699,7 +3699,7 @@ impl SenkronApp {
         if completed.is_empty() {
             Frame::none()
                 .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(16.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -3726,7 +3726,7 @@ impl SenkronApp {
         let inner_w = (col_w - 32.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -3880,7 +3880,7 @@ impl SenkronApp {
         let inner_w = (col_w - 28.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(14.0))
             .show(ui, |ui| {
@@ -3964,7 +3964,7 @@ impl SenkronApp {
                                     .color(CHARCOAL_INK),
                             )
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(8.0));
                             if ui.add(folder_btn).clicked() {
                                 open_folder_select_file(
@@ -4038,7 +4038,7 @@ impl SenkronApp {
         let inner_w = (col_w - 40.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -4061,7 +4061,7 @@ impl SenkronApp {
 
                 Frame::none()
                     .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(12.0))
                     .inner_margin(Margin::same(12.0))
                     .show(ui, |ui| {
@@ -4165,7 +4165,7 @@ impl SenkronApp {
         let inner_w = (col_w - 36.0).max(160.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -4228,7 +4228,7 @@ impl SenkronApp {
                 ui.add_space(10.0);
                 Frame::none()
                     .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(10.0))
                     .inner_margin(Margin::symmetric(10.0, 6.0))
                     .show(ui, |ui| {
@@ -4264,7 +4264,7 @@ impl SenkronApp {
         if items.is_empty() {
             Frame::none()
                 .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(14.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -4305,7 +4305,7 @@ impl SenkronApp {
 
         Frame::none()
             .fill(card_bg)
-            .stroke(Stroke::new(1.0, card_border))
+            .stroke(Stroke::new(1.0_f32, card_border))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -4356,7 +4356,7 @@ impl SenkronApp {
                         let disp = Vec2::new((ts.x * scale).max(24.0), (ts.y * scale).max(24.0));
                         Frame::none()
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::same(4.0))
                             .show(ui, |ui| {
@@ -4766,9 +4766,9 @@ impl SenkronApp {
                 )
                 .fill(fill)
                 .stroke(if dark {
-                    Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 40))
+                    Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 40))
                 } else {
-                    Stroke::new(1.0, WHISPER_BORDER)
+                    Stroke::new(1.0_f32, WHISPER_BORDER)
                 })
                 .rounding(Rounding::same(8.0))
                 .min_size(Vec2::new(0.0, 30.0));
@@ -4809,7 +4809,7 @@ impl SenkronApp {
                         Color32::from_rgba_unmultiplied(24, 24, 27, 185)
                     })
                     .stroke(Stroke::new(
-                        1.0,
+                        1.0_f32,
                         Color32::from_rgba_unmultiplied(255, 255, 255, 90),
                     ))
                     .rounding(Rounding::same(20.0))
@@ -4825,7 +4825,7 @@ impl SenkronApp {
                     )
                     .fill(Color32::from_rgba_unmultiplied(24, 24, 27, 185))
                     .stroke(Stroke::new(
-                        1.0,
+                        1.0_f32,
                         Color32::from_rgba_unmultiplied(255, 255, 255, 90),
                     ))
                     .rounding(Rounding::same(255.0))
@@ -4852,7 +4852,7 @@ impl SenkronApp {
                     Frame::none()
                         .fill(Color32::from_rgba_unmultiplied(24, 24, 27, 189))
                         .stroke(Stroke::new(
-                            1.0,
+                            1.0_f32,
                             Color32::from_rgba_unmultiplied(255, 255, 255, 55),
                         ))
                         .rounding(Rounding::same(16.0))
@@ -5015,7 +5015,7 @@ impl SenkronApp {
                                 ui.painter().circle_stroke(
                                     pos,
                                     radius,
-                                    Stroke::new(2.5, BURNT_TERRACOTTA),
+                                    Stroke::new(2.5_f32, BURNT_TERRACOTTA),
                                 );
                                 ctx.request_repaint_after(Duration::from_millis(16));
                                 if elapsed >= Duration::from_millis(420) {
@@ -5164,7 +5164,7 @@ impl SenkronApp {
                     .color(MUTED_STEEL),
             )
             .fill(RECESSED_STONE)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(10.0))
             .min_size(Vec2::new(0.0, 36.0));
             ui.add_enabled(false, bt_disabled).on_disabled_hover_text(tr(
@@ -5195,7 +5195,7 @@ impl SenkronApp {
                 .color(fg),
         )
         .fill(bg)
-        .stroke(Stroke::new(1.0, border))
+        .stroke(Stroke::new(1.0_f32, border))
         .rounding(Rounding::same(10.0))
         .min_size(Vec2::new(0.0, 36.0));
         if ui
@@ -5233,7 +5233,7 @@ impl SenkronApp {
         };
         Frame::none()
             .fill(SLATE_WASH)
-            .stroke(Stroke::new(1.0, SLATE_BORDER))
+            .stroke(Stroke::new(1.0_f32, SLATE_BORDER))
             .rounding(Rounding::same(12.0))
             .inner_margin(Margin::symmetric(16.0, 12.0))
             .show(ui, |ui| {
@@ -5286,7 +5286,7 @@ impl SenkronApp {
                 };
                 Frame::none()
                     .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(12.0))
                     .inner_margin(Margin::symmetric(16.0, 8.0))
                     .show(ui, |ui| {
@@ -5355,7 +5355,7 @@ impl SenkronApp {
         let inner_w = (width - 36.0).max(200.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5422,7 +5422,7 @@ impl SenkronApp {
                     let stage_h = 520.0f32.min((ctx.screen_rect().height() - 240.0).max(320.0));
                     Frame::none()
                         .fill(CHARCOAL_INK)
-                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                         .rounding(Rounding::same(16.0))
                         .inner_margin(Margin::same(12.0))
                         .show(ui, |ui| {
@@ -5440,7 +5440,7 @@ impl SenkronApp {
         // 1. Stream control card
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5555,7 +5555,7 @@ impl SenkronApp {
         // 2. Android navigation bar card
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5580,7 +5580,7 @@ impl SenkronApp {
                                     .color(CHARCOAL_INK),
                             )
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(nav_btn).clicked() {
@@ -5596,7 +5596,7 @@ impl SenkronApp {
         // 2b. Volume & Power control card
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5632,7 +5632,7 @@ impl SenkronApp {
                             } else {
                                 RECESSED_STONE
                             })
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(btn).clicked() {
@@ -5658,7 +5658,7 @@ impl SenkronApp {
                         } else {
                             RECESSED_STONE
                         })
-                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(pc_dim_btn).clicked() {
@@ -5673,7 +5673,7 @@ impl SenkronApp {
         // 3. Remote keyboard input card
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5775,7 +5775,7 @@ impl SenkronApp {
         let inner_w = (avail_w - 48.0).max(200.0);
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(24.0))
             .show(ui, |ui| {
@@ -5956,7 +5956,7 @@ impl SenkronApp {
                         } else {
                             RECESSED_STONE
                         })
-                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 40.0));
                         if ui.add(dim_btn).clicked() {
@@ -6039,7 +6039,7 @@ impl SenkronApp {
         // 1. Üst Hero Çubuğu (Pure Paper, tek durum + Wi-Fi adaptif rozet + codec/FPS + tek CTA)
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -6156,7 +6156,7 @@ impl SenkronApp {
                                     MUTED_STEEL
                                 })
                                 .stroke(if bt_only {
-                                    Stroke::new(1.0, WHISPER_BORDER)
+                                    Stroke::new(1.0_f32, WHISPER_BORDER)
                                 } else {
                                     Stroke::NONE
                                 })
@@ -6215,7 +6215,7 @@ impl SenkronApp {
         // 2. Tekli Kaynak Sekmesi + Görsel Kart Izgarası
         Frame::none()
             .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2, WHISPER_BORDER))
+            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -6314,7 +6314,7 @@ impl SenkronApp {
                                             MUTED_CARD
                                         })
                                         .stroke(Stroke::new(
-                                            if selected { 1.5 } else { 1.0 },
+                                            if selected { 1.5 } else { 1.0_f32 },
                                             if selected {
                                                 BURNT_TERRACOTTA
                                             } else {
@@ -6503,7 +6503,7 @@ impl SenkronApp {
                                                         MUTED_CARD
                                                     })
                                                     .stroke(Stroke::new(
-                                                        if selected { 1.5 } else { 1.0 },
+                                                        if selected { 1.5 } else { 1.0_f32 },
                                                         if selected {
                                                             BURNT_TERRACOTTA
                                                         } else {
@@ -6591,7 +6591,7 @@ impl SenkronApp {
         } else {
             MUTED_CARD
         })
-        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
         .rounding(Rounding::same(12.0))
         .min_size(Vec2::new(inner_w, 38.0));
         if ui.add(adv_btn).clicked() {
@@ -6602,7 +6602,7 @@ impl SenkronApp {
             ui.add_space(8.0);
             Frame::none()
                 .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                 .rounding(Rounding::same(12.0))
                 .inner_margin(Margin::same(16.0))
                 .show(ui, |ui| {
@@ -6657,7 +6657,7 @@ impl SenkronApp {
                             } else {
                                 RECESSED_STONE
                             })
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(extend_btn).clicked() {
@@ -6675,7 +6675,7 @@ impl SenkronApp {
                                     .color(CHARCOAL_INK),
                             )
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(disp_btn).clicked() {
@@ -6688,7 +6688,7 @@ impl SenkronApp {
                                     .color(CHARCOAL_INK),
                             )
                             .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(ref_btn).clicked() {
@@ -6736,7 +6736,7 @@ impl SenkronApp {
                                             .color(if is_cur { PURE_PAPER } else { CHARCOAL_INK }),
                                     )
                                     .fill(if is_cur { SYNC_EMERALD } else { RECESSED_STONE })
-                                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                                     .rounding(Rounding::same(8.0))
                                     .min_size(Vec2::new(0.0, 30.0));
                                     if ui.add(rbtn).clicked() {
@@ -6865,7 +6865,7 @@ impl SenkronApp {
         };
         Frame::none()
             .fill(MUTED_CARD)
-            .stroke(Stroke::new(1.0, WHISPER_BORDER))
+            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -6937,7 +6937,7 @@ impl SenkronApp {
                             )
                             .fill(CRIMSON_WASH)
                             .stroke(Stroke::new(
-                                1.0,
+                                1.0_f32,
                                 Color32::from_rgba_unmultiplied(0xB9, 0x1C, 0x1C, 77),
                             ))
                             .rounding(Rounding::same(10.0))
@@ -6970,7 +6970,7 @@ impl SenkronApp {
                                 .color(CHARCOAL_INK),
                         )
                         .fill(RECESSED_STONE)
-                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(refresh_btn).clicked() {
@@ -7011,7 +7011,7 @@ impl SenkronApp {
             .frame(
                 Frame::none()
                     .fill(WARM_PAPER)
-                    .stroke(Stroke::new(1.5, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.5_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(16.0))
                     .inner_margin(Margin::same(22.0)),
             )
@@ -7029,7 +7029,7 @@ impl SenkronApp {
                                 .color(CHARCOAL_INK),
                         )
                         .fill(RECESSED_STONE)
-                        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 32.0));
                         if ui.add(close_btn).clicked() {
@@ -7111,7 +7111,7 @@ impl SenkronApp {
                                     let card_resp = Frame::none()
                                         .fill(PURE_PAPER)
                                         .stroke(Stroke::new(
-                                            if is_selected { 2.0 } else { 1.0 },
+                                            if is_selected { 2.0 } else { 1.0_f32 },
                                             border_col,
                                         ))
                                         .rounding(Rounding::same(16.0))
@@ -7187,7 +7187,7 @@ impl SenkronApp {
                                         ui.painter().rect_stroke(
                                             card_resp.rect,
                                             Rounding::same(16.0),
-                                            Stroke::new(2.0, BURNT_TERRACOTTA),
+                                            Stroke::new(2.0_f32, BURNT_TERRACOTTA),
                                         );
                                     }
                                     if card_resp.clicked() {
@@ -7233,7 +7233,7 @@ impl SenkronApp {
             .frame(
                 Frame::none()
                     .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(20.0))
                     .inner_margin(Margin::same(24.0)),
             )
@@ -7309,7 +7309,7 @@ impl SenkronApp {
                 }
                 Frame::none()
                     .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(10.0))
                     .inner_margin(Margin::symmetric(12.0, 8.0))
                     .show(ui, |ui| {
@@ -7405,7 +7405,7 @@ impl SenkronApp {
             .frame(
                 Frame::none()
                     .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(20.0))
                     .inner_margin(Margin::same(28.0)),
             )
@@ -7453,7 +7453,7 @@ impl SenkronApp {
 
                     Frame::none()
                         .fill(TERRACOTTA_WASH)
-                        .stroke(Stroke::new(1.5, BURNT_TERRACOTTA))
+                        .stroke(Stroke::new(1.5_f32, BURNT_TERRACOTTA))
                         .rounding(Rounding::same(16.0))
                         .inner_margin(Margin::symmetric(44.0, 18.0))
                         .show(ui, |ui| {
@@ -7495,7 +7495,7 @@ impl SenkronApp {
                             .color(CRIMSON_DELETE),
                     )
                     .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0, WHISPER_BORDER))
+                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
                     .rounding(Rounding::same(10.0));
                     if ui.add_sized([ui.available_width(), 40.0], cancel_btn).clicked() {
                         let eng = Arc::clone(&self.engine);
@@ -7551,7 +7551,7 @@ fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
     let mut changed = false;
     Frame::none()
         .fill(RECESSED_STONE)
-        .stroke(Stroke::new(1.0, WHISPER_BORDER))
+        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
         .rounding(Rounding::same(10.0))
         .inner_margin(Margin::symmetric(10.0, 5.0))
         .show(ui, |ui| {
@@ -7620,28 +7620,28 @@ fn paint_empty_notebook_illustration(painter: &egui::Painter, rect: Rect) {
     painter.rect_stroke(
         card,
         Rounding::same(10.0),
-        Stroke::new(1.5, FOCUSED_STONE_BORDER),
+        Stroke::new(1.5_f32, FOCUSED_STONE_BORDER),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 18.0),
             Pos2::new(card.max.x - 12.0, card.min.y + 18.0),
         ],
-        Stroke::new(2.0, BURNT_TERRACOTTA),
+        Stroke::new(2.0_f32, BURNT_TERRACOTTA),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 30.0),
             Pos2::new(card.max.x - 18.0, card.min.y + 30.0),
         ],
-        Stroke::new(2.0, WHISPER_BORDER),
+        Stroke::new(2.0_f32, WHISPER_BORDER),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 40.0),
             Pos2::new(card.max.x - 24.0, card.min.y + 40.0),
         ],
-        Stroke::new(2.0, WHISPER_BORDER),
+        Stroke::new(2.0_f32, WHISPER_BORDER),
     );
 }
 
