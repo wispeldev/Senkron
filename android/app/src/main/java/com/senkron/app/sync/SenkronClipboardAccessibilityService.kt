@@ -21,6 +21,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import com.senkron.app.SenkronApplication
 import java.lang.ref.WeakReference
+import java.util.Locale
 
 class SenkronClipboardAccessibilityService : AccessibilityService() {
 
@@ -58,7 +59,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString()
         if (pkg == packageName) return
-        val lowerPkg = pkg?.lowercase().orEmpty()
+        val lowerPkg = pkg?.lowercase(Locale.ROOT).orEmpty()
         if (lowerPkg.contains("inputmethod") ||
             lowerPkg.contains("keyboard") ||
             lowerPkg.contains("gboard") ||
@@ -93,6 +94,11 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                 } catch (_: Exception) {
                     null
                 }
+                val parent = try {
+                    src?.parent
+                } catch (_: Exception) {
+                    null
+                }
                 val eventCue = buildString {
                     event.contentDescription?.let { append(it).append(' ') }
                     for (t in event.text) {
@@ -100,9 +106,11 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     }
                     src?.contentDescription?.let { append(it).append(' ') }
                     src?.text?.let { append(it).append(' ') }
-                }.lowercase()
+                    parent?.contentDescription?.let { append(it).append(' ') }
+                    parent?.text?.let { append(it).append(' ') }
+                }.lowercase(Locale.ROOT)
                 val resId = try {
-                    src?.viewIdResourceName?.lowercase().orEmpty()
+                    src?.viewIdResourceName?.lowercase(Locale.ROOT).orEmpty()
                 } catch (_: Exception) {
                     ""
                 }
@@ -119,7 +127,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     for (t in event.text) {
                         append(t).append(' ')
                     }
-                }.lowercase()
+                }.lowercase(Locale.ROOT)
                 if (hasCopyCue(eventCue)) {
                     shouldProbe = true
                 }
@@ -140,7 +148,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                         }
                         src?.contentDescription?.let { append(it).append(' ') }
                         src?.text?.let { append(it).append(' ') }
-                    }.lowercase()
+                    }.lowercase(Locale.ROOT)
                     if (hasCopyCue(eventCue)) {
                         shouldProbe = true
                     }

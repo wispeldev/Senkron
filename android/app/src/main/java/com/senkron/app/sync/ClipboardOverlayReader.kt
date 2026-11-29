@@ -95,7 +95,8 @@ class ClipboardOverlayReader(
                 gravity = Gravity.TOP or Gravity.START
                 x = 0
                 y = 0
-                alpha = 0f
+                // Must be > 0f: Android 12+ WindowManager refuses focus for alpha == 0f windows
+                alpha = 0.01f
             }
 
             try {
