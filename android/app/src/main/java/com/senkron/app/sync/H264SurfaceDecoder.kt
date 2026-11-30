@@ -233,41 +233,39 @@ class H264SurfaceDecoder(
             }
         }
 
-        val shouldWaitForKey = synchronized(queueLock) {
-            if (waitingForConfigOrKeyframe) {
-                if (!hasConfigOrKey) {
-                    true
-                } else {
-                    waitingForConfigOrKeyframe = false
-                    false
-                }
-            } else {
-                false
-            }
-        }
-        if (shouldWaitForKey) {
+        val needsKey = synchronized(queueLock) { waitingForConfigOrKeyframe }
+        if (needsKey && !hasConfigOrKey) {
             requestKeyframeThrottled(force = false)
             return
         }
 
         val codec = mediaCodec ?: return
         try {
-            val inputIdx = codec.dequeueInputBuffer(4_000L)
+            // Give hardware decoders enough time on keyframes (especially right after codec.start())
+            // so the initial SPS+PPS+IDR is never silently discarded.
+            val dequeueTimeoutUs = if (hasConfigOrKey) 25_000L else 10_000L
+            val inputIdx = codec.dequeueInputBuffer(dequeueTimeoutUs)
             if (inputIdx >= 0) {
                 val inputBuf = codec.getInputBuffer(inputIdx)
-                if (inputBuf != null) {
+                if (inputBuf != null && payload.size <= inputBuf.capacity()) {
                     inputBuf.clear()
-                    if (payload.size <= inputBuf.capacity()) {
-                        inputBuf.put(payload)
-                        ptsCounterUs += 16_667L
-                        val flags = if (hasConfigOrKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                        codec.queueInputBuffer(inputIdx, 0, payload.size, ptsCounterUs, flags)
-                    } else {
-                        codec.queueInputBuffer(inputIdx, 0, 0, 0L, 0)
+                    inputBuf.put(payload)
+                    ptsCounterUs += 16_667L
+                    val flags = if (hasConfigOrKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                    codec.queueInputBuffer(inputIdx, 0, payload.size, ptsCounterUs, flags)
+                    if (needsKey && hasConfigOrKey) {
+                        synchronized(queueLock) { waitingForConfigOrKeyframe = false }
                     }
                 } else {
                     codec.queueInputBuffer(inputIdx, 0, 0, 0L, 0)
+                    synchronized(queueLock) { waitingForConfigOrKeyframe = true }
+                    requestKeyframeThrottled(force = false)
                 }
+            } else {
+                // Input buffer unavailable: drop safely and resync on next keyframe rather than
+                // feeding broken P-frames into MediaCodec.
+                synchronized(queueLock) { waitingForConfigOrKeyframe = true }
+                requestKeyframeThrottled(force = false)
             }
 
             val info = MediaCodec.BufferInfo()

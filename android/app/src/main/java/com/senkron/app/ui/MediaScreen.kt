@@ -2448,7 +2448,7 @@ private fun PcScreenInteractiveCanvas(
         )
     }
 
-    val gestureModifier = if (hasActiveVideo && isTrustedLive) {
+    val gestureModifier = if ((hasActiveVideo || viewingPcScreen) && isTrustedLive) {
         Modifier
             // 2-finger pinch-to-zoom & pan sits before single-finger handlers on Main pass
             .pointerInput(frameW, frameH, boxSize) {
@@ -2517,63 +2517,85 @@ private fun PcScreenInteractiveCanvas(
                         val (nx, ny) = mapPoint(offset, frameW, frameH)
                         onSendPcPointerInput("right_click", nx, ny, null)
                     },
-                    onDoubleTap = { offset ->
-                        val (nx, ny) = mapPoint(offset, frameW, frameH)
-                        onSendPcPointerInput("double_click", nx, ny, null)
+                    // Only intercept double-tap in DOUBLE_CLICK mode so LEFT_CLICK taps fire
+                    // immediately without a 300ms double-tap timeout delay.
+                    onDoubleTap = if (touchMode == PcTouchMode.DOUBLE_CLICK) {
+                        { offset ->
+                            val (nx, ny) = mapPoint(offset, frameW, frameH)
+                            onSendPcPointerInput("double_click", nx, ny, null)
+                        }
+                    } else {
+                        null
                     },
                 )
             }
-            .then(
-                if (touchMode == PcTouchMode.DRAG || touchMode == PcTouchMode.SCROLL) {
-                    Modifier.pointerInput(touchMode, frameW, frameH, boxSize, zoomScale, panOffset) {
-                        if (touchMode == PcTouchMode.DRAG) {
-                            var lastSentMs = 0L
-                            var lastPos = Offset.Zero
-                            detectDragGestures(
-                                onDragStart = { start ->
-                                    val (nx, ny) = mapPoint(start, frameW, frameH)
-                                    lastPos = start
-                                    onSendPcPointerInput("mouse_down", nx, ny, null)
-                                },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    lastPos = change.position
-                                    val now = android.os.SystemClock.elapsedRealtime()
-                                    if (now - lastSentMs >= 32L) {
-                                        lastSentMs = now
-                                        val (nx, ny) = mapPoint(change.position, frameW, frameH)
-                                        onSendPcPointerInput("mouse_move", nx, ny, null)
-                                    }
-                                },
-                                onDragEnd = {
-                                    val (nx, ny) = mapPoint(lastPos, frameW, frameH)
-                                    onSendPcPointerInput("mouse_up", nx, ny, null)
-                                },
-                                onDragCancel = {
-                                    val (nx, ny) = mapPoint(lastPos, frameW, frameH)
-                                    onSendPcPointerInput("mouse_up", nx, ny, null)
-                                },
-                            )
-                        } else {
-                            var accumY = 0f
-                            detectDragGestures(
-                                onDrag = { change, dragAmount ->
-                                    change.consume()
-                                    accumY += dragAmount.y
-                                    if (abs(accumY) >= 18f) {
-                                        val (nx, ny) = mapPoint(change.position, frameW, frameH)
-                                        val scrollDelta = (accumY / 18f).coerceIn(-8f, 8f)
-                                        accumY = 0f
-                                        onSendPcPointerInput("scroll", nx, ny, scrollDelta)
-                                    }
-                                },
-                            )
-                        }
+            .pointerInput(touchMode, frameW, frameH, boxSize, zoomScale, panOffset) {
+                when (touchMode) {
+                    PcTouchMode.DRAG -> {
+                        var lastSentMs = 0L
+                        var lastPos = Offset.Zero
+                        detectDragGestures(
+                            onDragStart = { start ->
+                                val (nx, ny) = mapPoint(start, frameW, frameH)
+                                lastPos = start
+                                onSendPcPointerInput("mouse_down", nx, ny, null)
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                lastPos = change.position
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (now - lastSentMs >= 32L) {
+                                    lastSentMs = now
+                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
+                                    onSendPcPointerInput("mouse_move", nx, ny, null)
+                                }
+                            },
+                            onDragEnd = {
+                                val (nx, ny) = mapPoint(lastPos, frameW, frameH)
+                                onSendPcPointerInput("mouse_up", nx, ny, null)
+                            },
+                            onDragCancel = {
+                                val (nx, ny) = mapPoint(lastPos, frameW, frameH)
+                                onSendPcPointerInput("mouse_up", nx, ny, null)
+                            },
+                        )
                     }
-                } else {
-                    Modifier
-                },
-            )
+
+                    PcTouchMode.SCROLL -> {
+                        var accumY = 0f
+                        detectDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                accumY += dragAmount.y
+                                if (abs(accumY) >= 18f) {
+                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
+                                    val scrollDelta = (accumY / 18f).coerceIn(-8f, 8f)
+                                    accumY = 0f
+                                    onSendPcPointerInput("scroll", nx, ny, scrollDelta)
+                                }
+                            },
+                        )
+                    }
+
+                    else -> {
+                        // In LEFT_CLICK / RIGHT_CLICK / DOUBLE_CLICK modes, sliding a finger across
+                        // the PC canvas moves the PC mouse cursor smoothly instead of being ignored
+                        // or stolen by the outer verticalScroll container.
+                        var lastSentMs = 0L
+                        detectDragGestures(
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (now - lastSentMs >= 24L) {
+                                    lastSentMs = now
+                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
+                                    onSendPcPointerInput("mouse_move", nx, ny, null)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
     } else {
         Modifier
     }

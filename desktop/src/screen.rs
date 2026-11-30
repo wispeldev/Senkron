@@ -2472,24 +2472,31 @@ mod win32 {
 
         match ev.action.as_str() {
             "tap" => {
-                send_inputs(&[
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN),
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP),
-                ]);
+                // Separate cursor move from button down/up so modern Windows apps (Chrome,
+                // Electron, Taskbar, UWP) update hover hit-testing before receiving the click.
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move)]);
+                std::thread::sleep(std::time::Duration::from_millis(4));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN)]);
+                std::thread::sleep(std::time::Duration::from_millis(15));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP)]);
             }
             "right_click" | "long_press" => {
-                send_inputs(&[
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_RIGHTDOWN),
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_RIGHTUP),
-                ]);
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move)]);
+                std::thread::sleep(std::time::Duration::from_millis(4));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_RIGHTDOWN)]);
+                std::thread::sleep(std::time::Duration::from_millis(15));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_RIGHTUP)]);
             }
             "double_click" => {
-                send_inputs(&[
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN),
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP),
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN),
-                    mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP),
-                ]);
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move)]);
+                std::thread::sleep(std::time::Duration::from_millis(4));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN)]);
+                std::thread::sleep(std::time::Duration::from_millis(12));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP)]);
+                std::thread::sleep(std::time::Duration::from_millis(35));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTDOWN)]);
+                std::thread::sleep(std::time::Duration::from_millis(12));
+                send_inputs(&[mouse_input(nx, ny, 0, abs_move | MOUSEEVENTF_LEFTUP)]);
             }
             "mouse_move" => {
                 send_inputs(&[mouse_input(nx, ny, 0, abs_move)]);

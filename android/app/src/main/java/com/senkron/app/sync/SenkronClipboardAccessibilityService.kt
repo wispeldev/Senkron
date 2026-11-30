@@ -31,10 +31,13 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     private var lastSelectionTriggerElapsedMs = 0L
     private var lastStrongTriggerElapsedMs = 0L
     private var lastSpeculativeTriggerElapsedMs = 0L
+    private var lastImeProbeElapsedMs = 0L
     private var lastLongClickElapsedMs = 0L
     private var lastWindowCloseTriggerElapsedMs = 0L
     private var lastForegroundPkg: String? = null
     private var prevAppWindowIds: Set<Int> = emptySet()
+    private var prevImeVisible = false
+    private var pendingProbeOnImeClose = false
     private var hadNonEmptySelection = false
     private var pendingCueRunnable: Runnable? = null
     private var pendingFollowupRunnable: Runnable? = null
@@ -249,6 +252,23 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     }
 
     private fun scheduleProbe(engine: LanSyncEngine, strongCue: Boolean) {
+        val imeOpen = isImeVisible()
+        if (imeOpen) {
+            // On Android 12–15 / Xiaomi HyperOS, focusing a 1x1 overlay while the soft keyboard
+            // is open causes InputMethodManagerService to hide and re-show the keyboard.
+            // Never steal focus for speculative cues while typing: defer until the IME closes.
+            if (!strongCue) {
+                pendingProbeOnImeClose = true
+                return
+            }
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastImeProbeElapsedMs < 3000L) {
+                pendingProbeOnImeClose = true
+                return
+            }
+            lastImeProbeElapsedMs = now
+        }
+
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingFollowupRunnable?.let { mainHandler.removeCallbacks(it) }
 
@@ -256,15 +276,15 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         val runnable = Runnable {
             engine.handleBackgroundClipboardCue(
                 allowSilentOverlayFallback = true,
-                retryIfUnchanged = strongCue,
+                retryIfUnchanged = strongCue && !imeOpen,
             )
         }
         pendingCueRunnable = runnable
         mainHandler.postDelayed(runnable, firstDelay)
 
-        // Only schedule a follow-up probe for strong copy cues (e.g. X/Chrome share sheets
-        // that commit setPrimaryClip asynchronously). Never double-probe on speculative cues.
-        if (strongCue) {
+        // Only schedule a follow-up probe for strong copy cues when the keyboard is closed,
+        // so typing sessions can never experience repeated focus/IME bounces.
+        if (strongCue && !imeOpen) {
             val followup = Runnable {
                 engine.handleBackgroundClipboardCue(
                     allowSilentOverlayFallback = true,
@@ -424,8 +444,13 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         }
 
         var ownAppVisible = false
+        var imeNowVisible = false
         val currentAppIds = HashSet<Int>(currentWindows.size)
         for (w in currentWindows) {
+            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                imeNowVisible = true
+                continue
+            }
             if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             val rootPkg = try {
                 w.root?.packageName?.toString()
@@ -439,6 +464,9 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             currentAppIds.add(w.id)
         }
 
+        val wasImeVisible = prevImeVisible
+        prevImeVisible = imeNowVisible
+
         val previousAppIds = prevAppWindowIds
         prevAppWindowIds = currentAppIds
 
@@ -449,7 +477,19 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             return
         }
 
-        if (ownAppVisible || currentAppIds.isEmpty() || previousAppIds.size < 2) {
+        if (ownAppVisible || currentAppIds.isEmpty()) {
+            return
+        }
+
+        // Flush any clipboard probe that was deferred while the user's keyboard was open.
+        if (wasImeVisible && !imeNowVisible && pendingProbeOnImeClose) {
+            pendingProbeOnImeClose = false
+            Log.d(TAG, "trigger probe reason=deferred_on_ime_close")
+            scheduleProbe(engine, strongCue = false)
+            return
+        }
+
+        if (previousAppIds.size < 2) {
             return
         }
 
@@ -461,6 +501,11 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             currentAppIds.size < previousAppIds.size
 
         if (closedOverlay) {
+            if (imeNowVisible) {
+                // Defer while keyboard is open so closing a suggestion/popup never bounces IME.
+                pendingProbeOnImeClose = true
+                return
+            }
             if (now - lastWindowCloseTriggerElapsedMs < 1200L) return
             lastWindowCloseTriggerElapsedMs = now
             Log.d(TAG, "trigger probe reason=windows_changed closedOverlay=true")

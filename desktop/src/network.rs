@@ -2108,6 +2108,7 @@ impl SyncEngine {
             let mut last_hash: Option<u64> = None;
             let mut last_sent_at = std::time::Instant::now() - Duration::from_secs(2);
             let mut last_link_probe_at = std::time::Instant::now() - Duration::from_secs(2);
+            let mut last_drop_idr_at = std::time::Instant::now() - Duration::from_secs(2);
             let mut queue_congested = false;
             let encoder_holder = Arc::new(StdMutex::new(crate::video_hw::ScreenStreamEncoder::new(
                 want_h264,
@@ -2271,10 +2272,14 @@ impl SyncEngine {
                             &payload,
                         ) {
                             for tx in screen_senders {
-                                // Backpressure: capacity 1 drops stale frames immediately; request keyframe on any H.264 drop
+                                // Backpressure: capacity 1 drops stale frames immediately; throttle
+                                // drop-induced keyframe requests so congestion doesn't cause an IDR storm.
                                 if tx.try_send(frame.clone()).is_err() {
                                     queue_congested = true;
-                                    if codec == SCREEN_CODEC_H264 {
+                                    if codec == SCREEN_CODEC_H264
+                                        && last_drop_idr_at.elapsed() >= Duration::from_millis(600)
+                                    {
+                                        last_drop_idr_at = std::time::Instant::now();
                                         eng.pc_keyframe_requested.store(true, Ordering::SeqCst);
                                     }
                                 }
@@ -2548,7 +2553,9 @@ impl SyncEngine {
             let h264_dec: Arc<StdMutex<Option<crate::video_hw::H264HwDecoder>>> =
                 Arc::new(StdMutex::new(None));
             let mut last_codec_seen: Option<u8> = None;
+            let mut h264_seeded = false;
             let mut h264_waiting_idr = false;
+            let mut last_idr_req_at = std::time::Instant::now() - Duration::from_secs(5);
             let mut fps_window_start = std::time::Instant::now();
             let mut fps_frames = 0u32;
             let mut measured_fps: Option<u8> = None;
@@ -2622,12 +2629,14 @@ impl SyncEngine {
                     let is_idr_sps = crate::video_hw::has_annex_b_idr_with_sps_pps(&raw.payload);
                     if let Some(eng) = eng_weak.upgrade() {
                         if eng.rx_keyframe_needed.swap(false, Ordering::SeqCst) && !is_idr_sps {
+                            h264_seeded = false;
                             last_codec_seen = None;
                         }
                     }
-                    if last_codec_seen != Some(SCREEN_CODEC_H264) && !is_idr_sps {
-                        if !h264_waiting_idr {
+                    if !h264_seeded && !is_idr_sps {
+                        if !h264_waiting_idr || last_idr_req_at.elapsed() >= Duration::from_millis(800) {
                             h264_waiting_idr = true;
+                            last_idr_req_at = std::time::Instant::now();
                             if let Some(eng) = eng_weak.upgrade() {
                                 eng.request_remote_keyframe().await;
                             }
@@ -2663,6 +2672,7 @@ impl SyncEngine {
 
                     match decoded {
                         Ok(Ok((is_hw, Some((dw, dh, rgba))))) => {
+                            h264_seeded = true;
                             let label = if is_hw {
                                 "H.264 HW".to_string()
                             } else {
@@ -2683,11 +2693,18 @@ impl SyncEngine {
                                 &mut last_reported_fps,
                             );
                         }
-                        Ok(Ok((_is_hw, None))) => {}
+                        Ok(Ok((_is_hw, None))) => {
+                            // WMF H.264 MFT often buffers the first 1-2 frames (NEED_MORE_INPUT)
+                            // before producing output; mark seeded so subsequent P-frames are NOT dropped.
+                            if is_idr_sps {
+                                h264_seeded = true;
+                            }
+                        }
                         Ok(Err(_)) | Err(_) => {
                             if let Ok(mut g) = h264_dec.lock() {
                                 *g = None;
                             }
+                            h264_seeded = false;
                             last_codec_seen = None;
                             if let Some(eng) = eng_weak.upgrade() {
                                 eng.request_phone_screen_start(
@@ -2703,6 +2720,7 @@ impl SyncEngine {
                         }
                     }
                 } else {
+                    h264_seeded = false;
                     let jpeg = raw.payload;
                     let decoded = tokio::task::spawn_blocking(move || {
                         crate::protocol::decode_screen_jpeg_to_rgba(&jpeg)
