@@ -29,8 +29,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,7 +100,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -2448,154 +2445,144 @@ private fun PcScreenInteractiveCanvas(
         )
     }
 
+    val latestTouchMode by rememberUpdatedState(touchMode)
+    val latestFrameW by rememberUpdatedState(frameW)
+    val latestFrameH by rememberUpdatedState(frameH)
+    val latestSendPointer by rememberUpdatedState(onSendPcPointerInput)
+    val latestZoomPanChange by rememberUpdatedState(onZoomPanChange)
+
     val gestureModifier = if ((hasActiveVideo || viewingPcScreen) && isTrustedLive) {
-        Modifier
-            // 2-finger pinch-to-zoom & pan sits before single-finger handlers on Main pass
-            .pointerInput(frameW, frameH, boxSize) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
-                    var inMultiTouch = false
-                    var currentZoom = latestZoom
-                    var currentPan = latestPan
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pressed = event.changes.count { it.pressed }
-                        if (pressed == 0) break
-                        if (pressed >= 2) {
-                            inMultiTouch = true
-                            val zoomChange = event.calculateZoom()
-                            val panChange = event.calculatePan()
-                            val centroid = event.calculateCentroid(useCurrent = true)
-                            if (zoomChange != 1f || panChange != Offset.Zero) {
-                                val oldZoom = currentZoom
-                                val newZoom = (oldZoom * zoomChange).coerceIn(1f, 4f)
-                                val nextPan = if (newZoom <= 1.005f) {
-                                    Offset.Zero
-                                } else {
-                                    val center = Offset(boxSize.width / 2f, boxSize.height / 2f)
-                                    val ratio = newZoom / oldZoom
-                                    val raw = currentPan * ratio + (centroid - center) * (1f - ratio) + panChange
-                                    val clamped = ScreenCoordinateMapper.clampPan(
-                                        panX = raw.x,
-                                        panY = raw.y,
-                                        boxWidth = boxSize.width.toFloat(),
-                                        boxHeight = boxSize.height.toFloat(),
-                                        zoomScale = newZoom,
-                                    )
-                                    Offset(clamped.first, clamped.second)
-                                }
-                                currentZoom = if (newZoom <= 1.005f) 1f else newZoom
-                                currentPan = nextPan
-                                onZoomPanChange(currentZoom, currentPan)
+        // Unified single pointerInput handler: prevents detectTapGestures and detectDragGestures
+        // from consuming each other's down events and stops parent verticalScroll from stealing touches.
+        Modifier.pointerInput(boxSize) {
+            val touchSlop = viewConfiguration.touchSlop
+            awaitEachGesture {
+                val firstDown = awaitFirstDown(requireUnconsumed = false)
+                firstDown.consume()
+                val downPos = firstDown.position
+                val downTimeMs = android.os.SystemClock.elapsedRealtime()
+                var lastPos = downPos
+                var inMultiTouch = false
+                var movedBeyondSlop = false
+                var dragStarted = false
+                var longPressFired = false
+                var lastMoveSentMs = 0L
+                var scrollAccumY = 0f
+                var currentZoom = latestZoom
+                var currentPan = latestPan
+
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressedChanges = event.changes.filter { it.pressed }
+                    if (pressedChanges.isEmpty()) {
+                        // All fingers lifted
+                        if (dragStarted) {
+                            val (nx, ny) = mapPoint(lastPos, latestFrameW, latestFrameH)
+                            latestSendPointer("mouse_up", nx, ny, null)
+                        } else if (!inMultiTouch && !movedBeyondSlop && !longPressFired) {
+                            val (nx, ny) = mapPoint(downPos, latestFrameW, latestFrameH)
+                            val action = when (latestTouchMode) {
+                                PcTouchMode.LEFT_CLICK -> "tap"
+                                PcTouchMode.RIGHT_CLICK -> "right_click"
+                                PcTouchMode.DOUBLE_CLICK -> "double_click"
+                                PcTouchMode.DRAG, PcTouchMode.SCROLL -> "tap"
                             }
-                            event.changes.forEach { change ->
-                                if (change.positionChanged()) change.consume()
-                            }
-                        } else if (inMultiTouch) {
-                            // Keep consuming remaining finger until lifted so tap/drag doesn't fire
-                            event.changes.forEach { change ->
-                                if (change.positionChanged()) change.consume()
-                            }
+                            latestSendPointer(action, nx, ny, null)
                         }
+                        break
                     }
-                }
-            }
-            .pointerInput(touchMode, frameW, frameH, boxSize, zoomScale, panOffset) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        val (nx, ny) = mapPoint(offset, frameW, frameH)
-                        val action = when (touchMode) {
-                            PcTouchMode.LEFT_CLICK -> "tap"
-                            PcTouchMode.RIGHT_CLICK -> "right_click"
-                            PcTouchMode.DOUBLE_CLICK -> "double_click"
-                            PcTouchMode.DRAG, PcTouchMode.SCROLL -> "tap"
+
+                    if (pressedChanges.size >= 2) {
+                        if (dragStarted) {
+                            dragStarted = false
+                            val (nx, ny) = mapPoint(lastPos, latestFrameW, latestFrameH)
+                            latestSendPointer("mouse_up", nx, ny, null)
                         }
-                        onSendPcPointerInput(action, nx, ny, null)
-                    },
-                    onLongPress = { offset ->
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val (nx, ny) = mapPoint(offset, frameW, frameH)
-                        onSendPcPointerInput("right_click", nx, ny, null)
-                    },
-                    // Only intercept double-tap in DOUBLE_CLICK mode so LEFT_CLICK taps fire
-                    // immediately without a 300ms double-tap timeout delay.
-                    onDoubleTap = if (touchMode == PcTouchMode.DOUBLE_CLICK) {
-                        { offset ->
-                            val (nx, ny) = mapPoint(offset, frameW, frameH)
-                            onSendPcPointerInput("double_click", nx, ny, null)
+                        inMultiTouch = true
+                        val zoomChange = event.calculateZoom()
+                        val panChange = event.calculatePan()
+                        val centroid = event.calculateCentroid(useCurrent = true)
+                        if (zoomChange != 1f || panChange != Offset.Zero) {
+                            val oldZoom = currentZoom
+                            val newZoom = (oldZoom * zoomChange).coerceIn(1f, 4f)
+                            val nextPan = if (newZoom <= 1.005f) {
+                                Offset.Zero
+                            } else {
+                                val center = Offset(boxSize.width / 2f, boxSize.height / 2f)
+                                val ratio = newZoom / oldZoom
+                                val raw = currentPan * ratio + (centroid - center) * (1f - ratio) + panChange
+                                val clamped = ScreenCoordinateMapper.clampPan(
+                                    panX = raw.x,
+                                    panY = raw.y,
+                                    boxWidth = boxSize.width.toFloat(),
+                                    boxHeight = boxSize.height.toFloat(),
+                                    zoomScale = newZoom,
+                                )
+                                Offset(clamped.first, clamped.second)
+                            }
+                            currentZoom = if (newZoom <= 1.005f) 1f else newZoom
+                            currentPan = nextPan
+                            latestZoomPanChange(currentZoom, currentPan)
                         }
+                        event.changes.forEach { it.consume() }
+                    } else if (inMultiTouch) {
+                        event.changes.forEach { it.consume() }
                     } else {
-                        null
-                    },
-                )
-            }
-            .pointerInput(touchMode, frameW, frameH, boxSize, zoomScale, panOffset) {
-                when (touchMode) {
-                    PcTouchMode.DRAG -> {
-                        var lastSentMs = 0L
-                        var lastPos = Offset.Zero
-                        detectDragGestures(
-                            onDragStart = { start ->
-                                val (nx, ny) = mapPoint(start, frameW, frameH)
-                                lastPos = start
-                                onSendPcPointerInput("mouse_down", nx, ny, null)
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                lastPos = change.position
-                                val now = android.os.SystemClock.elapsedRealtime()
-                                if (now - lastSentMs >= 32L) {
-                                    lastSentMs = now
-                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
-                                    onSendPcPointerInput("mouse_move", nx, ny, null)
-                                }
-                            },
-                            onDragEnd = {
-                                val (nx, ny) = mapPoint(lastPos, frameW, frameH)
-                                onSendPcPointerInput("mouse_up", nx, ny, null)
-                            },
-                            onDragCancel = {
-                                val (nx, ny) = mapPoint(lastPos, frameW, frameH)
-                                onSendPcPointerInput("mouse_up", nx, ny, null)
-                            },
-                        )
-                    }
+                        val change = pressedChanges.first()
+                        val pos = change.position
+                        val delta = pos - lastPos
+                        lastPos = pos
+                        val totalDist = (pos - downPos).getDistance()
+                        val now = android.os.SystemClock.elapsedRealtime()
 
-                    PcTouchMode.SCROLL -> {
-                        var accumY = 0f
-                        detectDragGestures(
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                accumY += dragAmount.y
-                                if (abs(accumY) >= 18f) {
-                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
-                                    val scrollDelta = (accumY / 18f).coerceIn(-8f, 8f)
-                                    accumY = 0f
-                                    onSendPcPointerInput("scroll", nx, ny, scrollDelta)
-                                }
-                            },
-                        )
-                    }
+                        if (!movedBeyondSlop && totalDist > touchSlop) {
+                            movedBeyondSlop = true
+                            if (!longPressFired && latestTouchMode == PcTouchMode.DRAG) {
+                                dragStarted = true
+                                val (nx, ny) = mapPoint(downPos, latestFrameW, latestFrameH)
+                                latestSendPointer("mouse_down", nx, ny, null)
+                            }
+                        }
 
-                    else -> {
-                        // In LEFT_CLICK / RIGHT_CLICK / DOUBLE_CLICK modes, sliding a finger across
-                        // the PC canvas moves the PC mouse cursor smoothly instead of being ignored
-                        // or stolen by the outer verticalScroll container.
-                        var lastSentMs = 0L
-                        detectDragGestures(
-                            onDrag = { change, _ ->
-                                change.consume()
-                                val now = android.os.SystemClock.elapsedRealtime()
-                                if (now - lastSentMs >= 24L) {
-                                    lastSentMs = now
-                                    val (nx, ny) = mapPoint(change.position, frameW, frameH)
-                                    onSendPcPointerInput("mouse_move", nx, ny, null)
+                        if (!movedBeyondSlop && !longPressFired && (now - downTimeMs) >= 480L) {
+                            longPressFired = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val (nx, ny) = mapPoint(downPos, latestFrameW, latestFrameH)
+                            latestSendPointer("right_click", nx, ny, null)
+                        }
+
+                        if (movedBeyondSlop && !longPressFired) {
+                            change.consume()
+                            when (latestTouchMode) {
+                                PcTouchMode.DRAG -> {
+                                    if (now - lastMoveSentMs >= 24L) {
+                                        lastMoveSentMs = now
+                                        val (nx, ny) = mapPoint(pos, latestFrameW, latestFrameH)
+                                        latestSendPointer("mouse_move", nx, ny, null)
+                                    }
                                 }
-                            },
-                        )
+                                PcTouchMode.SCROLL -> {
+                                    scrollAccumY += delta.y
+                                    if (abs(scrollAccumY) >= 16f) {
+                                        val (nx, ny) = mapPoint(pos, latestFrameW, latestFrameH)
+                                        val scrollDelta = (scrollAccumY / 16f).coerceIn(-8f, 8f)
+                                        scrollAccumY = 0f
+                                        latestSendPointer("scroll", nx, ny, scrollDelta)
+                                    }
+                                }
+                                else -> {
+                                    if (now - lastMoveSentMs >= 24L) {
+                                        lastMoveSentMs = now
+                                        val (nx, ny) = mapPoint(pos, latestFrameW, latestFrameH)
+                                        latestSendPointer("mouse_move", nx, ny, null)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
+        }
     } else {
         Modifier
     }

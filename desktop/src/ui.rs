@@ -5059,7 +5059,10 @@ impl SenkronApp {
                     let already_held = std::mem::take(&mut self.drag_hold_triggered);
                     if let Some((sx, sy, t0)) = self.drag_start_norm.take() {
                         if !already_held {
-                            if let Some(pos) = ctx.pointer_interact_pos() {
+                            let release_pos = ctx
+                                .pointer_interact_pos()
+                                .or_else(|| ctx.input(|i| i.pointer.latest_pos()));
+                            if let Some(pos) = release_pos {
                                 let (ex, ey) = to_norm(pos);
                                 let dist_px = ((ex - sx) * img_rect.width() as f64)
                                     .hypot((ey - sy) * img_rect.height() as f64);
