@@ -75,6 +75,41 @@ fn default_true() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AppTheme {
+    #[default]
+    Dark,
+    Light,
+}
+
+impl AppTheme {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Dark => "dark",
+            Self::Light => "light",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code.trim().to_ascii_lowercase().as_str() {
+            "dark" => Some(Self::Dark),
+            "light" => Some(Self::Light),
+            _ => None,
+        }
+    }
+
+    pub fn toggled(self) -> Self {
+        match self {
+            Self::Dark => Self::Light,
+            Self::Light => Self::Dark,
+        }
+    }
+
+    pub fn is_dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AppSettingsDisk {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -87,6 +122,8 @@ pub struct AppSettingsDisk {
     pub adb_usb_bridge_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
 }
 
 impl Default for AppSettingsDisk {
@@ -97,6 +134,7 @@ impl Default for AppSettingsDisk {
             bluetooth_enabled: true,
             adb_usb_bridge_enabled: true,
             language: None,
+            theme: None,
         }
     }
 }
@@ -109,6 +147,7 @@ pub struct NoteStore {
     pub bluetooth_enabled: bool,
     pub adb_usb_bridge_enabled: bool,
     pub language: Option<String>,
+    pub theme: AppTheme,
     pub clipboard_images_dir: PathBuf,
     pub device: DeviceIdentity,
     pub notes: HashMap<String, NoteCard>,
@@ -135,6 +174,11 @@ impl NoteStore {
             s
         };
         crate::i18n::init_lang(settings.language.as_deref());
+        let theme = settings
+            .theme
+            .as_deref()
+            .and_then(AppTheme::from_code)
+            .unwrap_or_default();
         let custom_downloads_dir = settings
             .custom_downloads_dir
             .as_deref()
@@ -246,6 +290,7 @@ impl NoteStore {
             bluetooth_enabled: settings.bluetooth_enabled,
             adb_usb_bridge_enabled: settings.adb_usb_bridge_enabled,
             language: settings.language,
+            theme,
             clipboard_images_dir,
             device,
             notes,
@@ -270,6 +315,7 @@ impl NoteStore {
             bluetooth_enabled: self.bluetooth_enabled,
             adb_usb_bridge_enabled: self.adb_usb_bridge_enabled,
             language: self.language.clone(),
+            theme: Some(self.theme.code().to_string()),
         };
         atomic_write_json(&self.data_dir.join("settings.json"), &settings)
     }
@@ -277,6 +323,11 @@ impl NoteStore {
     pub fn set_language(&mut self, lang: crate::i18n::AppLang) -> Result<(), String> {
         self.language = Some(lang.code().to_string());
         crate::i18n::set_lang(lang);
+        self.save_settings()
+    }
+
+    pub fn set_theme(&mut self, theme: AppTheme) -> Result<(), String> {
+        self.theme = theme;
         self.save_settings()
     }
 
@@ -1008,5 +1059,75 @@ pub fn atomic_write_bytes(path: &Path, data: &[u8]) -> Result<(), String> {
         tokio::task::block_in_place(do_write)
     } else {
         do_write()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_test_dir(label: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "senkron_store_test_{label}_{}",
+            Uuid::new_v4()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn app_theme_helpers_and_default_are_dark() {
+        assert_eq!(AppTheme::default(), AppTheme::Dark);
+        assert!(AppTheme::Dark.is_dark());
+        assert!(!AppTheme::Light.is_dark());
+        assert_eq!(AppTheme::Dark.code(), "dark");
+        assert_eq!(AppTheme::Light.code(), "light");
+        assert_eq!(AppTheme::from_code("dark"), Some(AppTheme::Dark));
+        assert_eq!(AppTheme::from_code("DARK"), Some(AppTheme::Dark));
+        assert_eq!(AppTheme::from_code("light"), Some(AppTheme::Light));
+        assert_eq!(AppTheme::from_code(" Light "), Some(AppTheme::Light));
+        assert_eq!(AppTheme::from_code("unknown"), None);
+        assert_eq!(AppTheme::Dark.toggled(), AppTheme::Light);
+        assert_eq!(AppTheme::Light.toggled(), AppTheme::Dark);
+    }
+
+    #[test]
+    fn theme_defaults_to_dark_and_round_trips_persistence() {
+        let dir = temp_test_dir("theme_roundtrip");
+
+        let mut store = NoteStore::load_or_init(dir.clone()).unwrap();
+        assert_eq!(store.theme, AppTheme::Dark);
+
+        store.set_theme(AppTheme::Light).unwrap();
+        assert_eq!(store.theme, AppTheme::Light);
+
+        let reloaded_light = NoteStore::load_or_init(dir.clone()).unwrap();
+        assert_eq!(reloaded_light.theme, AppTheme::Light);
+
+        let mut store2 = reloaded_light;
+        store2.set_theme(AppTheme::Dark).unwrap();
+        let reloaded_dark = NoteStore::load_or_init(dir.clone()).unwrap();
+        assert_eq!(reloaded_dark.theme, AppTheme::Dark);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn legacy_settings_json_without_theme_defaults_to_dark() {
+        let dir = temp_test_dir("legacy_settings");
+        let legacy_json = r#"{
+  "remote_access_enabled": true,
+  "bluetooth_enabled": false,
+  "adb_usb_bridge_enabled": true,
+  "language": "tr"
+}"#;
+        fs::write(dir.join("settings.json"), legacy_json).unwrap();
+
+        let store = NoteStore::load_or_init(dir.clone()).unwrap();
+        assert_eq!(store.theme, AppTheme::Dark);
+        assert!(!store.bluetooth_enabled);
+        assert_eq!(store.language.as_deref(), Some("tr"));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

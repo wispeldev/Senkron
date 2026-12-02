@@ -17,6 +17,7 @@ use crate::screen::{
 use crate::service::{
     launch_elevated_service_action, query_service_status_safe, ServiceInstallStatus,
 };
+use crate::store::AppTheme;
 use arboard::{Clipboard, ImageData};
 use eframe::egui;
 use egui::{
@@ -33,36 +34,147 @@ use std::time::{Duration, Instant};
 use tokio::runtime::Handle as TokioHandle;
 use tokio::sync::mpsc;
 
-// DESIGN.md Color Palette (Pure black is strictly banned; always use Charcoal Ink #18181B)
-pub const WARM_PAPER: Color32 = Color32::from_rgb(0xF7, 0xF6, 0xF2); // #F7F6F2
-pub const PURE_PAPER: Color32 = Color32::from_rgb(0xFF, 0xFF, 0xFF); // #FFFFFF
-pub const RECESSED_STONE: Color32 = Color32::from_rgb(0xEF, 0xEC, 0xE5); // #EFECE5
-pub const MUTED_CARD: Color32 = Color32::from_rgb(0xFA, 0xF9, 0xF6); // #FAF9F6
-pub const CHARCOAL_INK: Color32 = Color32::from_rgb(0x18, 0x18, 0x1B); // #18181B
-pub const GRAPHITE_BODY: Color32 = Color32::from_rgb(0x3F, 0x3F, 0x46); // #3F3F46
-pub const MUTED_STEEL: Color32 = Color32::from_rgb(0x71, 0x71, 0x7A); // #71717A
-pub const WHISPER_BORDER: Color32 = Color32::from_rgb(0xE4, 0xE2, 0xDC); // #E4E2DC
-pub const FOCUSED_STONE_BORDER: Color32 = Color32::from_rgb(0xC8, 0xC4, 0xBA); // #C8C4BA
+// Semantic color palette supporting Warm Obsidian (Dark, default) and Warm Paper (Light).
+#[derive(Clone, Copy)]
+pub struct ThemePalette {
+    pub is_dark: bool,
+    pub canvas_bg: Color32,
+    pub surface_elevated: Color32,
+    pub surface_recessed: Color32,
+    pub surface_muted: Color32,
+    pub surface_hover: Color32,
+    pub ink_primary: Color32,
+    pub ink_body: Color32,
+    pub ink_muted: Color32,
+    pub border_whisper: Color32,
+    pub border_focused: Color32,
+    pub on_accent: Color32,
+    pub chip_active_bg: Color32,
+    pub chip_active_fg: Color32,
+    pub stage_dark: Color32,
+    pub on_stage_muted: Color32,
+    pub pinned_fill: Color32,
+    pub pinned_border: Color32,
+    pub modal_backdrop: Color32,
+    pub window_picker_backdrop: Color32,
+    pub terracotta: Color32,
+    pub terracotta_hover: Color32,
+    pub terracotta_wash: Color32,
+    pub terracotta_border: Color32,
+    pub emerald: Color32,
+    pub emerald_wash: Color32,
+    pub emerald_border: Color32,
+    pub emerald_toast_border: Color32,
+    pub amber: Color32,
+    pub amber_wash: Color32,
+    pub amber_border: Color32,
+    pub crimson: Color32,
+    pub crimson_wash: Color32,
+    pub crimson_border: Color32,
+    pub crimson_toast_border: Color32,
+    pub slate_wash: Color32,
+    pub slate_ink: Color32,
+    pub slate_border: Color32,
+}
 
-pub const BURNT_TERRACOTTA: Color32 = Color32::from_rgb(0xC8, 0x5A, 0x32); // #C85A32
-pub const TERRACOTTA_HOVER: Color32 = Color32::from_rgb(0xB2, 0x4D, 0x28); // #B24D28
-pub const TERRACOTTA_WASH: Color32 = Color32::from_rgb(0xF9, 0xEB, 0xE5); // #F9EBE5
+impl ThemePalette {
+    pub fn for_theme(theme: AppTheme) -> Self {
+        match theme {
+            AppTheme::Dark => Self::dark(),
+            AppTheme::Light => Self::light(),
+        }
+    }
 
-pub const SYNC_EMERALD: Color32 = Color32::from_rgb(0x1E, 0x7A, 0x55); // #1E7A55
-pub const SYNC_EMERALD_WASH: Color32 = Color32::from_rgb(0xE7, 0xF4, 0xEE); // #E7F4EE
-pub const SEARCHING_AMBER: Color32 = Color32::from_rgb(0xA1, 0x62, 0x07); // #A16207
-pub const SEARCHING_AMBER_WASH: Color32 = Color32::from_rgb(0xFE, 0xF3, 0xC7); // #FEF3C7
-pub const CRIMSON_DELETE: Color32 = Color32::from_rgb(0xB9, 0x1C, 0x1C); // #B91C1C
-pub const CRIMSON_WASH: Color32 = Color32::from_rgb(0xFE, 0xE2, 0xE2); // #FEE2E2
+    pub fn dark() -> Self {
+        Self {
+            is_dark: true,
+            canvas_bg: Color32::from_rgb(0x12, 0x12, 0x14),        // #121214 Warm Obsidian
+            surface_elevated: Color32::from_rgb(0x1B, 0x1B, 0x1F), // #1B1B1F Elevated Charcoal
+            surface_recessed: Color32::from_rgb(0x24, 0x24, 0x29), // #242429 Recessed
+            surface_muted: Color32::from_rgb(0x16, 0x16, 0x19),    // #161619 Secondary surface
+            surface_hover: Color32::from_rgb(0x2D, 0x2D, 0x34),    // #2D2D34 Hover
+            ink_primary: Color32::from_rgb(0xF4, 0xF3, 0xEF),      // #F4F3EF Primary Ink
+            ink_body: Color32::from_rgb(0xC9, 0xC7, 0xC0),         // #C9C7C0 Body Ink
+            ink_muted: Color32::from_rgb(0x94, 0x92, 0x8B),        // #94928B Muted Ink
+            border_whisper: Color32::from_rgb(0x2C, 0x2C, 0x32),   // #2C2C32 Whisper
+            border_focused: Color32::from_rgb(0x43, 0x43, 0x4C),   // #43434C Focused
+            on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),        // #FFFFFF Always white
+            chip_active_bg: Color32::from_rgb(0xF4, 0xF3, 0xEF),   // #F4F3EF Inverted active chip
+            chip_active_fg: Color32::from_rgb(0x12, 0x12, 0x14),   // #121214 Ink on active chip
+            stage_dark: Color32::from_rgb(0x0B, 0x0B, 0x0D),       // #0B0B0D Always-dark video stage
+            on_stage_muted: Color32::from_rgb(0xD4, 0xD2, 0xCC),   // #D4D2CC Muted ink on dark stage
+            pinned_fill: Color32::from_rgb(0x26, 0x21, 0x18),      // #262118 Warm dark sand
+            pinned_border: Color32::from_rgb(0x47, 0x3C, 0x28),    // #473C28 Warm dark sand border
+            modal_backdrop: Color32::from_rgba_unmultiplied(0, 0, 0, 175),
+            window_picker_backdrop: Color32::from_rgba_unmultiplied(0, 0, 0, 200),
+            terracotta: Color32::from_rgb(0xDF, 0x6D, 0x44),       // #DF6D44
+            terracotta_hover: Color32::from_rgb(0xEC, 0x7C, 0x54), // #EC7C54
+            terracotta_wash: Color32::from_rgb(0x2E, 0x1E, 0x19),  // #2E1E19
+            terracotta_border: Color32::from_rgba_unmultiplied(0xDF, 0x6D, 0x44, 96),
+            emerald: Color32::from_rgb(0x34, 0xC3, 0x8F),          // #34C38F
+            emerald_wash: Color32::from_rgb(0x14, 0x2A, 0x22),     // #142A22
+            emerald_border: Color32::from_rgba_unmultiplied(0x34, 0xC3, 0x8F, 88),
+            emerald_toast_border: Color32::from_rgb(0x24, 0x59, 0x44),
+            amber: Color32::from_rgb(0xE5, 0xA9, 0x3C),            // #E5A93C
+            amber_wash: Color32::from_rgb(0x2B, 0x23, 0x14),       // #2B2314
+            amber_border: Color32::from_rgba_unmultiplied(0xE5, 0xA9, 0x3C, 88),
+            crimson: Color32::from_rgb(0xF0, 0x64, 0x64),          // #F06464
+            crimson_wash: Color32::from_rgb(0x2E, 0x17, 0x19),     // #2E1719
+            crimson_border: Color32::from_rgba_unmultiplied(0xF0, 0x64, 0x64, 88),
+            crimson_toast_border: Color32::from_rgb(0x6E, 0x2A, 0x2D),
+            slate_wash: Color32::from_rgb(0x18, 0x23, 0x32),       // #182332
+            slate_ink: Color32::from_rgb(0x86, 0xB3, 0xE8),        // #86B3E8
+            slate_border: Color32::from_rgba_unmultiplied(0x86, 0xB3, 0xE8, 76),
+        }
+    }
 
-pub const SLATE_FILL: Color32 = Color32::from_rgb(0xEE, 0xF2, 0xF6); // #EEF2F6
-pub const SLATE_WASH: Color32 = SLATE_FILL; // #EEF2F6
-pub const SLATE_INK: Color32 = Color32::from_rgb(0x2B, 0x4C, 0x7E); // #2B4C7E
-// Matches Android SenkronColors.SlateBorder (rgba(43, 76, 126, 0.25) -> alpha 64)
-pub const SLATE_BORDER: Color32 = Color32::from_rgba_premultiplied(11, 19, 32, 64);
-pub const SAND_FILL: Color32 = Color32::from_rgb(0xFB, 0xF6, 0xEC); // #FBF6EC
+    pub fn light() -> Self {
+        Self {
+            is_dark: false,
+            canvas_bg: Color32::from_rgb(0xF7, 0xF6, 0xF2),        // #F7F6F2 Warm Paper
+            surface_elevated: Color32::from_rgb(0xFF, 0xFF, 0xFF), // #FFFFFF Pure Paper
+            surface_recessed: Color32::from_rgb(0xEF, 0xEC, 0xE5), // #EFECE5 Recessed Stone
+            surface_muted: Color32::from_rgb(0xFA, 0xF9, 0xF6),    // #FAF9F6 Muted Card
+            surface_hover: Color32::from_rgb(0xE7, 0xE3, 0xDA),    // #E7E3DA Hover
+            ink_primary: Color32::from_rgb(0x18, 0x18, 0x1B),      // #18181B Charcoal Ink
+            ink_body: Color32::from_rgb(0x3F, 0x3F, 0x46),         // #3F3F46 Graphite Body
+            ink_muted: Color32::from_rgb(0x71, 0x71, 0x7A),        // #71717A Muted Steel
+            border_whisper: Color32::from_rgb(0xE4, 0xE2, 0xDC),   // #E4E2DC Whisper
+            border_focused: Color32::from_rgb(0xC8, 0xC4, 0xBA),   // #C8C4BA Focused Stone
+            on_accent: Color32::from_rgb(0xFF, 0xFF, 0xFF),        // #FFFFFF Always white
+            chip_active_bg: Color32::from_rgb(0x18, 0x18, 0x1B),   // #18181B Charcoal Ink
+            chip_active_fg: Color32::from_rgb(0xFF, 0xFF, 0xFF),   // #FFFFFF Pure Paper
+            stage_dark: Color32::from_rgb(0x18, 0x18, 0x1B),       // #18181B Always-dark video stage
+            on_stage_muted: Color32::from_rgb(0xE4, 0xE2, 0xDC),   // #E4E2DC Muted ink on dark stage
+            pinned_fill: Color32::from_rgb(0xFB, 0xF6, 0xEC),      // #FBF6EC Sand Fill
+            pinned_border: Color32::from_rgb(0xEA, 0xE0, 0xCC),    // #EAE0CC Sand Border
+            modal_backdrop: Color32::from_rgba_unmultiplied(24, 24, 27, 96),
+            window_picker_backdrop: Color32::from_rgba_unmultiplied(24, 24, 27, 148),
+            terracotta: Color32::from_rgb(0xC8, 0x5A, 0x32),       // #C85A32
+            terracotta_hover: Color32::from_rgb(0xB2, 0x4D, 0x28), // #B24D28
+            terracotta_wash: Color32::from_rgb(0xF9, 0xEB, 0xE5),  // #F9EBE5
+            terracotta_border: Color32::from_rgba_unmultiplied(0xC8, 0x5A, 0x32, 77),
+            emerald: Color32::from_rgb(0x1E, 0x7A, 0x55),          // #1E7A55
+            emerald_wash: Color32::from_rgb(0xE7, 0xF4, 0xEE),     // #E7F4EE
+            emerald_border: Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 64),
+            emerald_toast_border: Color32::from_rgb(0xB8, 0xDF, 0xCC),
+            amber: Color32::from_rgb(0xA1, 0x62, 0x07),            // #A16207
+            amber_wash: Color32::from_rgb(0xFE, 0xF3, 0xC7),       // #FEF3C7
+            amber_border: Color32::from_rgba_unmultiplied(0xA1, 0x62, 0x07, 64),
+            crimson: Color32::from_rgb(0xB9, 0x1C, 0x1C),          // #B91C1C
+            crimson_wash: Color32::from_rgb(0xFE, 0xE2, 0xE2),     // #FEE2E2
+            crimson_border: Color32::from_rgba_unmultiplied(0xB9, 0x1C, 0x1C, 64),
+            crimson_toast_border: Color32::from_rgb(0xF3, 0xB8, 0xB8),
+            slate_wash: Color32::from_rgb(0xEE, 0xF2, 0xF6),       // #EEF2F6
+            slate_ink: Color32::from_rgb(0x2B, 0x4C, 0x7E),        // #2B4C7E
+            slate_border: Color32::from_rgba_premultiplied(11, 19, 32, 64),
+        }
+    }
+}
+
 const BT_LARGE_FILE_WARN_BYTES: u64 = 25 * 1024 * 1024;
 
+#[derive(Clone, Copy)]
 struct NoteTint {
     key: &'static str,
     label_tr: &'static str,
@@ -78,7 +190,7 @@ impl NoteTint {
     }
 }
 
-const NOTE_TINTS: [NoteTint; 6] = [
+const NOTE_TINTS_LIGHT: [NoteTint; 6] = [
     NoteTint {
         key: "default",
         label_tr: "Saf Kağıt",
@@ -129,11 +241,67 @@ const NOTE_TINTS: [NoteTint; 6] = [
     },
 ];
 
-fn tint_for(key: &str) -> &'static NoteTint {
-    NOTE_TINTS
-        .iter()
-        .find(|t| t.key == key)
-        .unwrap_or(&NOTE_TINTS[0])
+const NOTE_TINTS_DARK: [NoteTint; 6] = [
+    NoteTint {
+        key: "default",
+        label_tr: "Obsidyen",
+        label_en: "Obsidian",
+        fill: Color32::from_rgb(0x1B, 0x1B, 0x1F),
+        border: Color32::from_rgb(0x2C, 0x2C, 0x32),
+        swatch: Color32::from_rgb(0x2C, 0x2C, 0x32),
+    },
+    NoteTint {
+        key: "sand",
+        label_tr: "Krem Kum",
+        label_en: "Warm Sand",
+        fill: Color32::from_rgb(0x26, 0x21, 0x18),
+        border: Color32::from_rgb(0x42, 0x38, 0x28),
+        swatch: Color32::from_rgb(0x5A, 0x4B, 0x32),
+    },
+    NoteTint {
+        key: "sage",
+        label_tr: "Adaçayı",
+        label_en: "Sage",
+        fill: Color32::from_rgb(0x18, 0x24, 0x1D),
+        border: Color32::from_rgb(0x2B, 0x40, 0x33),
+        swatch: Color32::from_rgb(0x37, 0x58, 0x44),
+    },
+    NoteTint {
+        key: "slate",
+        label_tr: "Arduvaz",
+        label_en: "Slate",
+        fill: Color32::from_rgb(0x19, 0x21, 0x2B),
+        border: Color32::from_rgb(0x2B, 0x39, 0x4B),
+        swatch: Color32::from_rgb(0x38, 0x4E, 0x68),
+    },
+    NoteTint {
+        key: "amber",
+        label_tr: "Kehribar",
+        label_en: "Amber",
+        fill: Color32::from_rgb(0x2A, 0x22, 0x14),
+        border: Color32::from_rgb(0x4A, 0x3B, 0x20),
+        swatch: Color32::from_rgb(0x6B, 0x52, 0x28),
+    },
+    NoteTint {
+        key: "rose",
+        label_tr: "Gül Kurusu",
+        label_en: "Dusty Rose",
+        fill: Color32::from_rgb(0x29, 0x1B, 0x1E),
+        border: Color32::from_rgb(0x48, 0x2D, 0x33),
+        swatch: Color32::from_rgb(0x68, 0x3E, 0x47),
+    },
+];
+
+fn note_tints(theme: AppTheme) -> &'static [NoteTint; 6] {
+    match theme {
+        AppTheme::Dark => &NOTE_TINTS_DARK,
+        AppTheme::Light => &NOTE_TINTS_LIGHT,
+    }
+}
+
+fn tint_for(key: &str, theme: AppTheme) -> &'static NoteTint {
+    let tints = note_tints(theme);
+    tints.iter().find(|t| t.key == key).unwrap_or(&tints[0])
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -354,7 +522,7 @@ pub fn load_clipboard_item_rgba(
     Some((w, h, rgba.into_raw()))
 }
 
-pub fn install_fonts_and_style(ctx: &egui::Context) {
+pub fn install_fonts(ctx: &egui::Context) {
     let mut fonts = FontDefinitions::default();
 
     fonts.font_data.insert(
@@ -441,30 +609,47 @@ pub fn install_fonts_and_style(ctx: &egui::Context) {
     );
 
     ctx.set_fonts(fonts);
+}
 
-    let mut visuals = egui::Visuals::light();
-    visuals.window_fill = PURE_PAPER;
-    visuals.panel_fill = WARM_PAPER;
-    visuals.extreme_bg_color = RECESSED_STONE;
-    visuals.faint_bg_color = MUTED_CARD;
-    visuals.override_text_color = Some(CHARCOAL_INK);
-    visuals.selection.bg_fill = TERRACOTTA_WASH;
-    visuals.selection.stroke = Stroke::new(1.0_f32, BURNT_TERRACOTTA);
-    visuals.widgets.noninteractive.bg_fill = PURE_PAPER;
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
-    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
-    visuals.widgets.inactive.bg_fill = RECESSED_STONE;
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
-    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(0xE7, 0xE3, 0xDA);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, FOCUSED_STONE_BORDER);
-    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
-    visuals.widgets.active.bg_fill = TERRACOTTA_WASH;
-    visuals.widgets.active.bg_stroke = Stroke::new(1.5_f32, BURNT_TERRACOTTA);
-    visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, CHARCOAL_INK);
+pub fn apply_theme_visuals(ctx: &egui::Context, theme: AppTheme) {
+    let p = ThemePalette::for_theme(theme);
+    let mut visuals = if theme.is_dark() {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    visuals.window_fill = p.surface_elevated;
+    visuals.panel_fill = p.canvas_bg;
+    visuals.extreme_bg_color = p.surface_recessed;
+    visuals.faint_bg_color = p.surface_muted;
+    visuals.override_text_color = Some(p.ink_primary);
+    visuals.selection.bg_fill = p.terracotta_wash;
+    visuals.selection.stroke = Stroke::new(1.0_f32, p.terracotta);
+    visuals.widgets.noninteractive.bg_fill = p.surface_elevated;
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, p.border_whisper);
+    visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, p.ink_primary);
+    visuals.widgets.inactive.bg_fill = p.surface_recessed;
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, p.border_whisper);
+    visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, p.ink_primary);
+    visuals.widgets.hovered.bg_fill = p.surface_hover;
+    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, p.border_focused);
+    visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, p.ink_primary);
+    visuals.widgets.active.bg_fill = p.terracotta_wash;
+    visuals.widgets.active.bg_stroke = Stroke::new(1.5_f32, p.terracotta);
+    visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, p.ink_primary);
     visuals.window_rounding = Rounding::same(16.0);
-    visuals.window_stroke = Stroke::new(1.0_f32, WHISPER_BORDER);
+    visuals.window_stroke = Stroke::new(1.0_f32, p.border_whisper);
+    ctx.set_theme(if theme.is_dark() {
+        egui::ThemePreference::Dark
+    } else {
+        egui::ThemePreference::Light
+    });
     ctx.set_visuals(visuals);
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if theme.is_dark() {
+        egui::SystemTheme::Dark
+    } else {
+        egui::SystemTheme::Light
+    }));
 }
 
 pub struct SenkronApp {
@@ -478,6 +663,7 @@ pub struct SenkronApp {
     window_thumbs_tx: std::sync::mpsc::Sender<Vec<WindowThumbnail>>,
     window_thumbs_rx: std::sync::mpsc::Receiver<Vec<WindowThumbnail>>,
     clipboard_bridge: Arc<ClipboardBridge>,
+    theme: AppTheme,
     start_time: Instant,
 
     device_id: String,
@@ -575,8 +761,10 @@ impl SenkronApp {
         rt: TokioHandle,
         ui_rx: mpsc::UnboundedReceiver<UiEvent>,
         clipboard_bridge: Arc<ClipboardBridge>,
+        initial_theme: AppTheme,
     ) -> Self {
-        install_fonts_and_style(&cc.egui_ctx);
+        install_fonts(&cc.egui_ctx);
+        apply_theme_visuals(&cc.egui_ctx, initial_theme);
 
         let ctx_clone = cc.egui_ctx.clone();
         engine.set_repaint_callback(Arc::new(move || {
@@ -613,6 +801,7 @@ impl SenkronApp {
             window_thumbs_tx,
             window_thumbs_rx,
             clipboard_bridge,
+            theme: initial_theme,
             start_time: Instant::now(),
             device_id: String::new(),
             device_name: "Senkron-PC".to_string(),
@@ -696,6 +885,10 @@ impl SenkronApp {
             connect_ip_input: String::new(),
             toast: None,
         }
+    }
+
+    fn palette(&self) -> ThemePalette {
+        ThemePalette::for_theme(self.theme)
     }
 
     fn drain_events(&mut self) {
@@ -1258,6 +1451,7 @@ impl SenkronApp {
 
 impl eframe::App for SenkronApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let pal = self.palette();
         self.drain_events();
         self.flush_pending_screen_frame(ctx);
         self.flush_pending_window_thumbs(ctx);
@@ -1309,7 +1503,7 @@ impl eframe::App for SenkronApp {
 
         if self.media_fullscreen {
             egui::CentralPanel::default()
-                .frame(Frame::none().fill(CHARCOAL_INK).inner_margin(Margin::same(8.0)))
+                .frame(Frame::none().fill(pal.stage_dark).inner_margin(Margin::same(8.0)))
                 .show(ctx, |ui| {
                     self.render_media_fullscreen(ctx, ui);
                 });
@@ -1320,16 +1514,16 @@ impl eframe::App for SenkronApp {
             .exact_height(60.0)
             .frame(
                 Frame::none()
-                    .fill(PURE_PAPER)
+                    .fill(pal.surface_elevated)
                     .inner_margin(Margin::symmetric(20.0, 10.0))
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper)),
             )
             .show(ctx, |ui| {
                 self.render_header(ui);
             });
 
         egui::CentralPanel::default()
-            .frame(Frame::none().fill(WARM_PAPER).inner_margin(Margin::same(0.0)))
+            .frame(Frame::none().fill(pal.canvas_bg).inner_margin(Margin::same(0.0)))
             .show(ctx, |ui| match self.page {
                 ActivePage::Home => self.render_home(ui),
                 ActivePage::Notes => self.render_notes(ui),
@@ -1360,15 +1554,15 @@ impl eframe::App for SenkronApp {
                 .show(ctx, |ui| {
                     let (bg, fg, border) = if ok {
                         (
-                            SYNC_EMERALD_WASH,
-                            SYNC_EMERALD,
-                            Color32::from_rgb(0xB8, 0xDF, 0xCC),
+                            pal.emerald_wash,
+                            pal.emerald,
+                            pal.emerald_toast_border,
                         )
                     } else {
                         (
-                            CRIMSON_WASH,
-                            CRIMSON_DELETE,
-                            Color32::from_rgb(0xF3, 0xB8, 0xB8),
+                            pal.crimson_wash,
+                            pal.crimson,
+                            pal.crimson_toast_border,
                         )
                     };
                     Frame::none()
@@ -1393,6 +1587,7 @@ impl eframe::App for SenkronApp {
 
 impl SenkronApp {
     fn render_header(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         let header_w = ui.available_width();
         ui.horizontal_centered(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
@@ -1401,10 +1596,10 @@ impl SenkronApp {
                 let back_btn = egui::Button::new(
                     RichText::new(tr("<- Ana Sayfa", "<- Home"))
                         .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                        .color(CHARCOAL_INK),
+                        .color(pal.ink_primary),
                 )
-                .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_recessed)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(0.0, 34.0));
                 if ui.add(back_btn).clicked() {
@@ -1415,7 +1610,7 @@ impl SenkronApp {
 
             let (logo_rect, logo_resp) =
                 ui.allocate_exact_size(Vec2::splat(30.0), Sense::click());
-            paint_brand_mark(ui.painter(), logo_rect);
+            paint_brand_mark(ui.painter(), logo_rect, pal);
             if logo_resp.clicked() && self.page != ActivePage::Home {
                 self.flush_editor_if_dirty(true);
                 self.page = ActivePage::Home;
@@ -1431,19 +1626,19 @@ impl SenkronApp {
             ui.label(
                 RichText::new(title_text)
                     .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                    .color(CHARCOAL_INK),
+                    .color(pal.ink_primary),
             );
 
             if header_w >= 760.0 {
                 Frame::none()
-                    .fill(RECESSED_STONE)
+                    .fill(pal.surface_recessed)
                     .rounding(Rounding::same(8.0))
                     .inner_margin(Margin::symmetric(10.0, 5.0))
                     .show(ui, |ui| {
                         ui.label(
                             RichText::new(format!("{} · :{}", self.device_name, self.ws_port))
                                 .font(FontId::new(11.5, FontFamily::Monospace))
-                                .color(GRAPHITE_BODY),
+                                .color(pal.ink_body),
                         );
                     });
             }
@@ -1458,10 +1653,10 @@ impl SenkronApp {
                         None => lbl.to_string(),
                     };
                     (
-                        RECESSED_STONE,
-                        FOCUSED_STONE_BORDER,
-                        SYNC_EMERALD,
-                        CHARCOAL_INK,
+                        pal.surface_recessed,
+                        pal.border_focused,
+                        pal.emerald,
+                        pal.ink_primary,
                         txt,
                     )
                 }
@@ -1472,10 +1667,10 @@ impl SenkronApp {
                         None => lbl.to_string(),
                     };
                     (
-                        TERRACOTTA_WASH,
-                        Color32::from_rgba_unmultiplied(0xC8, 0x5A, 0x32, 77),
-                        BURNT_TERRACOTTA,
-                        BURNT_TERRACOTTA,
+                        pal.terracotta_wash,
+                        pal.terracotta_border,
+                        pal.terracotta,
+                        pal.terracotta,
                         txt,
                     )
                 }
@@ -1484,7 +1679,7 @@ impl SenkronApp {
                         Some(r) => format!("Bluetooth · {r} ms"),
                         None => "Bluetooth".to_string(),
                     };
-                    (SLATE_WASH, SLATE_BORDER, SLATE_INK, SLATE_INK, txt)
+                    (pal.slate_wash, pal.slate_border, pal.slate_ink, pal.slate_ink, txt)
                 }
                 Some(p) => {
                     let lbl = tr("Ev Wi-Fi", "Home Wi-Fi");
@@ -1493,18 +1688,18 @@ impl SenkronApp {
                         None => lbl.to_string(),
                     };
                     (
-                        SYNC_EMERALD_WASH,
-                        Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 64),
-                        SYNC_EMERALD,
-                        SYNC_EMERALD,
+                        pal.emerald_wash,
+                        pal.emerald_border,
+                        pal.emerald,
+                        pal.emerald,
                         txt,
                     )
                 }
                 None => (
-                    SEARCHING_AMBER_WASH,
-                    Color32::from_rgba_unmultiplied(0xA1, 0x62, 0x07, 64),
-                    SEARCHING_AMBER,
-                    SEARCHING_AMBER,
+                    pal.amber_wash,
+                    pal.amber_border,
+                    pal.amber,
+                    pal.amber,
                     tr("Cihaz Aranıyor...", "Searching for Devices...").to_string(),
                 ),
             };
@@ -1549,9 +1744,9 @@ impl SenkronApp {
                         let new_btn = egui::Button::new(
                             RichText::new(tr("+ Yeni Not", "+ New Note"))
                                 .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                                .color(PURE_PAPER),
+                                .color(pal.on_accent),
                         )
-                        .fill(BURNT_TERRACOTTA)
+                        .fill(pal.terracotta)
                         .stroke(Stroke::NONE)
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 38.0));
@@ -1561,8 +1756,8 @@ impl SenkronApp {
 
                         let search_w = if header_w < 820.0 { 140.0 } else { 210.0 };
                         Frame::none()
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::symmetric(10.0, 6.0))
                             .show(ui, |ui| {
@@ -1577,18 +1772,16 @@ impl SenkronApp {
                     }
                     ActivePage::Files => {
                         let mut auto = self.auto_accept_files;
-                        if toggle_switch(ui, tr("Otomatik Kabul", "Auto-Accept"), &mut auto) {
+                        if toggle_switch(ui, tr("Otomatik Kabul", "Auto-Accept"), &mut auto, pal) {
                             self.auto_accept_files = auto;
                             self.engine.set_auto_accept_files(auto);
                         }
                     }
                     ActivePage::Clipboard => {
                         let mut auto = self.clipboard_bridge.auto_sync.load(Ordering::Relaxed);
-                        if toggle_switch(
-                            ui,
+                        if toggle_switch(ui,
                             tr("Otomatik Pano Senkronu", "Auto Clipboard Sync"),
-                            &mut auto,
-                        ) {
+                            &mut auto, pal) {
                             self.clipboard_bridge
                                 .auto_sync
                                 .store(auto, Ordering::Relaxed);
@@ -1607,14 +1800,14 @@ impl SenkronApp {
                             let btn = egui::Button::new(
                                 RichText::new(label)
                                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(if active { PURE_PAPER } else { CHARCOAL_INK }),
+                                    .color(if active { pal.chip_active_fg } else { pal.ink_primary }),
                             )
                             .fill(if active {
-                                CHARCOAL_INK
+                                pal.chip_active_bg
                             } else {
-                                RECESSED_STONE
+                                pal.surface_recessed
                             })
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(btn).clicked() {
@@ -1631,10 +1824,10 @@ impl SenkronApp {
                 let lang_btn = egui::Button::new(
                     RichText::new(if is_en() { "TR" } else { "EN" })
                         .font(FontId::new(12.5, FontFamily::Monospace))
-                        .color(CHARCOAL_INK),
+                        .color(pal.ink_primary),
                 )
-                .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_recessed)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(38.0, 36.0));
                 if ui
@@ -1650,13 +1843,48 @@ impl SenkronApp {
                     });
                 }
 
+                let (theme_rect, theme_resp) =
+                    ui.allocate_exact_size(Vec2::new(38.0, 36.0), Sense::click());
+                let theme_fill = if theme_resp.hovered() {
+                    pal.surface_hover
+                } else {
+                    pal.surface_recessed
+                };
+                let theme_stroke = if theme_resp.hovered() {
+                    pal.border_focused
+                } else {
+                    pal.border_whisper
+                };
+                ui.painter()
+                    .rect_filled(theme_rect, Rounding::same(10.0), theme_fill);
+                ui.painter().rect_stroke(
+                    theme_rect,
+                    Rounding::same(10.0),
+                    Stroke::new(1.0_f32, theme_stroke),
+                );
+                paint_theme_toggle_icon(ui.painter(), theme_rect.center(), self.theme, pal.ink_primary);
+                let theme_tip = if self.theme.is_dark() {
+                    tr("Açık temaya geç", "Switch to Light theme")
+                } else {
+                    tr("Koyu temaya geç", "Switch to Dark theme")
+                };
+                if theme_resp.on_hover_text(theme_tip).clicked() {
+                    let next = self.theme.toggled();
+                    self.theme = next;
+                    apply_theme_visuals(ui.ctx(), next);
+                    let store = Arc::clone(&self.engine.store);
+                    self.rt.spawn(async move {
+                        let _ = store.lock().await.set_theme(next);
+                    });
+                }
+
                 let ip_btn = egui::Button::new(
                     RichText::new(tr("IP ile Bağlan", "Connect via IP"))
                         .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                        .color(CHARCOAL_INK),
+                        .color(pal.ink_primary),
                 )
-                .fill(RECESSED_STONE)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_recessed)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(10.0))
                 .min_size(Vec2::new(0.0, 36.0));
                 if ui.add(ip_btn).clicked() {
@@ -1667,6 +1895,7 @@ impl SenkronApp {
     }
 
     fn render_home(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         egui::ScrollArea::vertical().show(ui, |ui| {
             Frame::none()
                 .inner_margin(Margin::symmetric(24.0, 18.0))
@@ -1679,13 +1908,13 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("Senkron Çalışma Alanı", "Senkron Workspace"))
                                 .font(FontId::new(22.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
                                 RichText::new(self.primary_ip_port())
                                     .font(FontId::new(11.0, FontFamily::Monospace))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                             );
                         });
                     });
@@ -1728,7 +1957,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("MODÜLLER", "MODULES"))
                                 .font(FontId::new(12.0, FontFamily::Name("display_bold".into())))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                         ui.add_space(8.0);
 
@@ -1749,7 +1978,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("MODÜLLER", "MODULES"))
                                 .font(FontId::new(12.0, FontFamily::Name("display_bold".into())))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                         ui.add_space(8.0);
                         let gap = 14.0;
@@ -1769,7 +1998,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("MODÜLLER", "MODULES"))
                                 .font(FontId::new(12.0, FontFamily::Name("display_bold".into())))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                         ui.add_space(8.0);
                         self.render_files_module_card(ui, avail_w);
@@ -1783,12 +2012,13 @@ impl SenkronApp {
     }
 
     fn render_featured_notes_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let total_notes = self.notes.len();
         let pinned_notes = self.notes.iter().filter(|n| n.pinned).count();
         let inner_w = (width - 40.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.5_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.5_f32, pal.border_whisper))
             .rounding(Rounding::same(20.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -1798,8 +2028,8 @@ impl SenkronApp {
                         status_pill(
                             ui,
                             tr("Aktif Modül", "Active Module"),
-                            SYNC_EMERALD,
-                            SYNC_EMERALD_WASH,
+                            pal.emerald,
+                            pal.emerald_wash,
                         );
                         let synced = !self.peers.is_empty();
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -1810,7 +2040,7 @@ impl SenkronApp {
                                     tr("Yerel Kayıt", "Local Only")
                                 })
                                 .font(FontId::new(12.0, FontFamily::Monospace))
-                                .color(if synced { SYNC_EMERALD } else { MUTED_STEEL }),
+                                .color(if synced { pal.emerald } else { pal.ink_muted }),
                             );
                         });
                     });
@@ -1818,7 +2048,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("Not Defteri", "Notes"))
                             .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.add_space(4.0);
                     ui.label(
@@ -1827,7 +2057,7 @@ impl SenkronApp {
                             "Note cards shared instantly across your devices. Zero cloud dependency, real-time sync.",
                         ))
                         .font(FontId::new(13.5, FontFamily::Proportional))
-                        .color(GRAPHITE_BODY),
+                        .color(pal.ink_body),
                     );
                     ui.add_space(14.0);
                     ui.horizontal(|ui| {
@@ -1839,15 +2069,15 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(notes_meta)
                                 .font(FontId::new(12.0, FontFamily::Monospace))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let open_btn = egui::Button::new(
                                 RichText::new(tr("Not Defterini Aç", "Open Notes"))
                                     .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.on_accent),
                             )
-                            .fill(BURNT_TERRACOTTA)
+                            .fill(pal.terracotta)
                             .stroke(Stroke::NONE)
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 38.0));
@@ -1918,6 +2148,7 @@ impl SenkronApp {
     }
 
     fn render_media_module_card(&mut self, ui: &mut egui::Ui, card_w: f32) {
+        let pal = self.palette();
         let bt_only = self.is_bt_only();
         let telemetry = if self.second_display_active {
             tr("2. Ekran Aktif", "2nd Display Active").to_string()
@@ -1943,7 +2174,7 @@ impl SenkronApp {
                 "Two-way live screen mirroring, 2nd display mode, and remote control.",
             ),
             &telemetry,
-            if bt_only { SLATE_INK } else { MUTED_STEEL },
+            if bt_only { pal.slate_ink } else { pal.ink_muted },
             tr("Medya & Ekranı Aç", "Open Media & Screen"),
         ) {
             self.page = ActivePage::Media;
@@ -1960,13 +2191,14 @@ impl SenkronApp {
         telemetry: &str,
         cta: &str,
     ) -> bool {
+        let pal = self.palette();
         self.render_active_module_card_colored(
             ui,
             card_w,
             title,
             desc,
             telemetry,
-            MUTED_STEEL,
+            pal.ink_muted,
             cta,
         )
     }
@@ -1982,11 +2214,12 @@ impl SenkronApp {
         telemetry_col: Color32,
         cta: &str,
     ) -> bool {
+        let pal = self.palette();
         let mut clicked = false;
         let inner_w = (card_w - 36.0).max(140.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -1997,8 +2230,8 @@ impl SenkronApp {
                         status_pill(
                             ui,
                             tr("Aktif Modül", "Active Module"),
-                            SYNC_EMERALD,
-                            SYNC_EMERALD_WASH,
+                            pal.emerald,
+                            pal.emerald_wash,
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
@@ -2012,21 +2245,21 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(title)
                             .font(FontId::new(16.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.add_space(4.0);
                     ui.label(
                         RichText::new(desc)
                             .font(FontId::new(12.5, FontFamily::Proportional))
-                            .color(GRAPHITE_BODY),
+                            .color(pal.ink_body),
                     );
                     ui.add_space(12.0);
                     let btn = egui::Button::new(
                         RichText::new(cta)
                             .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                            .color(PURE_PAPER),
+                            .color(pal.on_accent),
                     )
-                    .fill(BURNT_TERRACOTTA)
+                    .fill(pal.terracotta)
                     .stroke(Stroke::NONE)
                     .rounding(Rounding::same(10.0));
                     if ui.add_sized([inner_w, 34.0], btn).clicked() {
@@ -2038,10 +2271,11 @@ impl SenkronApp {
     }
 
     fn render_paired_devices_card(&self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 36.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -2051,14 +2285,14 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("Eşleşmiş Cihazlar", "Paired Devices"))
                                 .font(FontId::new(16.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             status_pill(
                                 ui,
                                 &format!("{}", self.paired_devices.len()),
-                                GRAPHITE_BODY,
-                                RECESSED_STONE,
+                                pal.ink_body,
+                                pal.surface_recessed,
                             );
                         });
                     });
@@ -2066,8 +2300,8 @@ impl SenkronApp {
 
                     if self.paired_devices.is_empty() {
                         Frame::none()
-                            .fill(MUTED_CARD)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_muted)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(12.0))
                             .inner_margin(Margin::same(14.0))
                             .show(ui, |ui| {
@@ -2078,7 +2312,7 @@ impl SenkronApp {
                                         "No paired devices yet. A 3-number security confirmation will be requested on first connection.",
                                     ))
                                     .font(FontId::new(13.0, FontFamily::Proportional))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                                 );
                             });
                     } else {
@@ -2088,8 +2322,8 @@ impl SenkronApp {
                             .show(ui, |ui| {
                                 for dev in &self.paired_devices {
                                     Frame::none()
-                                        .fill(MUTED_CARD)
-                                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                                        .fill(pal.surface_muted)
+                                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                                         .rounding(Rounding::same(12.0))
                                         .inner_margin(Margin::same(12.0))
                                         .show(ui, |ui| {
@@ -2103,27 +2337,27 @@ impl SenkronApp {
                                                     .map(|p| (p.transport.as_str(), p.rtt_ms));
                                                 let (dot_col, status_txt) = match active_transport {
                                                     Some(("usb", r)) => (
-                                                        SYNC_EMERALD,
+                                                        pal.emerald,
                                                         r.map(|ms| format!("USB · {ms} ms"))
                                                             .unwrap_or_else(|| "USB".to_string()),
                                                     ),
                                                     Some(("p2p", r)) => {
                                                         let lbl = tr("Uzaktan P2P", "Remote P2P");
                                                         (
-                                                            BURNT_TERRACOTTA,
+                                                            pal.terracotta,
                                                             r.map(|ms| format!("{lbl} · {ms} ms"))
                                                                 .unwrap_or_else(|| lbl.to_string()),
                                                         )
                                                     }
                                                     Some(("bt", r)) => (
-                                                        SLATE_INK,
+                                                        pal.slate_ink,
                                                         r.map(|ms| format!("Bluetooth · {ms} ms"))
                                                             .unwrap_or_else(|| "Bluetooth".to_string()),
                                                     ),
                                                     Some((_, r)) => {
                                                         let lbl = tr("Ev Wi-Fi", "Home Wi-Fi");
                                                         (
-                                                            SYNC_EMERALD,
+                                                            pal.emerald,
                                                             r.map(|ms| format!("{lbl} · {ms} ms"))
                                                                 .unwrap_or_else(|| lbl.to_string()),
                                                         )
@@ -2131,14 +2365,14 @@ impl SenkronApp {
                                                     None if dev.online => {
                                                         let lbl = tr("Çevrimiçi", "Online");
                                                         (
-                                                            SYNC_EMERALD,
+                                                            pal.emerald,
                                                             dev.rtt_ms
                                                                 .map(|ms| format!("{lbl} · {ms} ms"))
                                                                 .unwrap_or_else(|| lbl.to_string()),
                                                         )
                                                     }
                                                     None => (
-                                                        MUTED_STEEL,
+                                                        pal.ink_muted,
                                                         tr("Çevrimdışı", "Offline").to_string(),
                                                     ),
                                                 };
@@ -2153,7 +2387,7 @@ impl SenkronApp {
                                                             14.0,
                                                             FontFamily::Name("display_bold".into()),
                                                         ))
-                                                        .color(CHARCOAL_INK),
+                                                        .color(pal.ink_primary),
                                                 );
                                                 ui.with_layout(
                                                     egui::Layout::right_to_left(Align::Center),
@@ -2184,7 +2418,7 @@ impl SenkronApp {
                                                 ui.label(
                                                     RichText::new(sub_txt)
                                                         .font(FontId::new(11.5, FontFamily::Monospace))
-                                                        .color(MUTED_STEEL),
+                                                        .color(pal.ink_muted),
                                                 );
                                                 ui.with_layout(
                                                     egui::Layout::right_to_left(Align::Center),
@@ -2198,9 +2432,9 @@ impl SenkronApp {
                                                                     12.0,
                                                                     FontFamily::Name("ui_semibold".into()),
                                                                 ))
-                                                                .color(CRIMSON_DELETE),
+                                                                .color(pal.crimson),
                                                         )
-                                                        .fill(CRIMSON_WASH)
+                                                        .fill(pal.crimson_wash)
                                                         .stroke(Stroke::NONE)
                                                         .rounding(Rounding::same(8.0));
                                                         if ui.add(unpair_btn).clicked() {
@@ -2255,6 +2489,7 @@ impl SenkronApp {
     }
 
     fn render_connection_channels_strip(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 36.0).max(160.0);
         let usb_peer = self.peer_for_transport("usb").map(|p| p.rtt_ms);
         let lan_peer = self.peer_for_transport("lan").map(|p| p.rtt_ms);
@@ -2263,8 +2498,8 @@ impl SenkronApp {
         let new_disc_count = self.discovered.iter().filter(|d| !d.connected).count();
 
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::symmetric(18.0, 14.0))
             .show(ui, |ui| {
@@ -2276,7 +2511,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("BAĞLANTI KANALLARI", "CONNECTION CHANNELS"))
                                 .font(FontId::new(11.0, FontFamily::Name("display_bold".into())))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
 
                         if let Some(rtt_ms) = usb_peer {
@@ -2286,10 +2521,10 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 &lbl,
-                                RECESSED_STONE,
-                                FOCUSED_STONE_BORDER,
-                                CHARCOAL_INK,
-                                SYNC_EMERALD,
+                                pal.surface_recessed,
+                                pal.border_focused,
+                                pal.ink_primary,
+                                pal.emerald,
                                 Some(tr(
                                     "Kablo takıp telefonda USB Paylaşımını açın — otomatik geçer.",
                                     "Plug in USB and enable USB Tethering on your phone — switches automatically.",
@@ -2299,10 +2534,10 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 tr("USB · Hazır", "USB · Ready"),
-                                SEARCHING_AMBER_WASH,
-                                Color32::from_rgba_unmultiplied(0xA1, 0x62, 0x07, 64),
-                                SEARCHING_AMBER,
-                                SEARCHING_AMBER,
+                                pal.amber_wash,
+                                pal.amber_border,
+                                pal.amber,
+                                pal.amber,
                                 Some(tr(
                                     "Kablo algılandı. Telefondan USB Paylaşımını açın veya USB Hata Ayıklamayı onaylayın.",
                                     "Cable detected. Enable USB Tethering or approve USB Debugging on your phone.",
@@ -2312,10 +2547,10 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 tr("USB · Bağlı Değil", "USB · Disconnected"),
-                                MUTED_CARD,
-                                WHISPER_BORDER,
-                                MUTED_STEEL,
-                                MUTED_STEEL,
+                                pal.surface_muted,
+                                pal.border_whisper,
+                                pal.ink_muted,
+                                pal.ink_muted,
                                 Some(tr(
                                     "Kablo takıp telefonda USB Paylaşımını açın — otomatik geçer.",
                                     "Plug in USB and enable USB Tethering on your phone — switches automatically.",
@@ -2332,20 +2567,20 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 &lbl,
-                                SYNC_EMERALD_WASH,
-                                Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 64),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD,
+                                pal.emerald_wash,
+                                pal.emerald_border,
+                                pal.emerald,
+                                pal.emerald,
                                 None,
                             );
                         } else {
                             Self::render_channel_chip(
                                 ui,
                                 tr("Wi-Fi · Hazır", "Wi-Fi · Ready"),
-                                RECESSED_STONE,
-                                WHISPER_BORDER,
-                                GRAPHITE_BODY,
-                                MUTED_STEEL,
+                                pal.surface_recessed,
+                                pal.border_whisper,
+                                pal.ink_body,
+                                pal.ink_muted,
                                 None,
                             );
                         }
@@ -2357,30 +2592,30 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 &lbl,
-                                TERRACOTTA_WASH,
-                                Color32::from_rgba_unmultiplied(0xC8, 0x5A, 0x32, 77),
-                                BURNT_TERRACOTTA,
-                                BURNT_TERRACOTTA,
+                                pal.terracotta_wash,
+                                pal.terracotta_border,
+                                pal.terracotta,
+                                pal.terracotta,
                                 None,
                             );
                         } else if self.remote_access_enabled {
                             Self::render_channel_chip(
                                 ui,
                                 tr("P2P · Hazır", "P2P · Ready"),
-                                SYNC_EMERALD_WASH,
-                                Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 64),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD,
+                                pal.emerald_wash,
+                                pal.emerald_border,
+                                pal.emerald,
+                                pal.emerald,
                                 None,
                             );
                         } else {
                             Self::render_channel_chip(
                                 ui,
                                 tr("P2P · Kapalı", "P2P · Off"),
-                                MUTED_CARD,
-                                WHISPER_BORDER,
-                                MUTED_STEEL,
-                                MUTED_STEEL,
+                                pal.surface_muted,
+                                pal.border_whisper,
+                                pal.ink_muted,
+                                pal.ink_muted,
                                 None,
                             );
                         }
@@ -2394,40 +2629,40 @@ impl SenkronApp {
                             Self::render_channel_chip(
                                 ui,
                                 &lbl,
-                                SLATE_WASH,
-                                SLATE_BORDER,
-                                SLATE_INK,
-                                SLATE_INK,
+                                pal.slate_wash,
+                                pal.slate_border,
+                                pal.slate_ink,
+                                pal.slate_ink,
                                 None,
                             );
                         } else if !self.bluetooth_available {
                             Self::render_channel_chip(
                                 ui,
                                 tr("Bluetooth · Yok", "Bluetooth · Unavailable"),
-                                MUTED_CARD,
-                                WHISPER_BORDER,
-                                MUTED_STEEL,
-                                MUTED_STEEL,
+                                pal.surface_muted,
+                                pal.border_whisper,
+                                pal.ink_muted,
+                                pal.ink_muted,
                                 None,
                             );
                         } else if self.bluetooth_enabled {
                             Self::render_channel_chip(
                                 ui,
                                 tr("Bluetooth · Hazır", "Bluetooth · Ready"),
-                                SLATE_WASH,
-                                SLATE_BORDER,
-                                SLATE_INK,
-                                SLATE_INK,
+                                pal.slate_wash,
+                                pal.slate_border,
+                                pal.slate_ink,
+                                pal.slate_ink,
                                 None,
                             );
                         } else {
                             Self::render_channel_chip(
                                 ui,
                                 tr("Bluetooth · Kapalı", "Bluetooth · Off"),
-                                MUTED_CARD,
-                                WHISPER_BORDER,
-                                MUTED_STEEL,
-                                MUTED_STEEL,
+                                pal.surface_muted,
+                                pal.border_whisper,
+                                pal.ink_muted,
+                                pal.ink_muted,
                                 None,
                             );
                         }
@@ -2445,12 +2680,12 @@ impl SenkronApp {
                                             11.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(BURNT_TERRACOTTA),
+                                        .color(pal.terracotta),
                                 )
-                                .fill(TERRACOTTA_WASH)
+                                .fill(pal.terracotta_wash)
                                 .stroke(Stroke::new(
                                     1.0_f32,
-                                    Color32::from_rgba_unmultiplied(0xC8, 0x5A, 0x32, 77),
+                                    pal.terracotta_border,
                                 ))
                                 .rounding(Rounding::same(255.0))
                                 .min_size(Vec2::new(0.0, 28.0));
@@ -2465,7 +2700,7 @@ impl SenkronApp {
                     ui.add_space(8.0);
                     let (div_rect, _) =
                         ui.allocate_exact_size(Vec2::new(inner_w, 1.0), Sense::hover());
-                    ui.painter().rect_filled(div_rect, Rounding::ZERO, WHISPER_BORDER);
+                    ui.painter().rect_filled(div_rect, Rounding::ZERO, pal.border_whisper);
                     ui.add_space(8.0);
 
                     // Row 2: Hızlı Kanal Anahtarları + Gelişmiş Çekmece Tetikleyici
@@ -2476,14 +2711,14 @@ impl SenkronApp {
                             ui.label(
                                 RichText::new(tr("Uzaktan Erişim", "Remote Access"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
                             .on_hover_text(tr(
                                 "Ev dışındayken eşleşmiş telefonunuzdan şifreli doğrudan erişimi açar",
                                 "Enables encrypted direct access from your paired phone when away from home",
                             ));
                             let mut enabled = self.remote_access_enabled;
-                            if emerald_switch(ui, &mut enabled) {
+                            if emerald_switch(ui, &mut enabled, pal) {
                                 self.remote_access_enabled = enabled;
                                 let eng = Arc::clone(&self.engine);
                                 self.rt.spawn(async move {
@@ -2498,14 +2733,14 @@ impl SenkronApp {
                                 RichText::new("Bluetooth")
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
                                     .color(if self.bluetooth_available {
-                                        CHARCOAL_INK
+                                        pal.ink_primary
                                     } else {
-                                        MUTED_STEEL
+                                        pal.ink_muted
                                     }),
                             );
                             if self.bluetooth_available {
                                 let mut bt_on = self.bluetooth_enabled;
-                                if emerald_switch(ui, &mut bt_on) {
+                                if emerald_switch(ui, &mut bt_on, pal) {
                                     self.bluetooth_enabled = bt_on;
                                     let eng = Arc::clone(&self.engine);
                                     self.rt.spawn(async move {
@@ -2515,7 +2750,7 @@ impl SenkronApp {
                             } else {
                                 ui.add_enabled_ui(false, |ui| {
                                     let mut off = false;
-                                    let _ = emerald_switch(ui, &mut off);
+                                    let _ = emerald_switch(ui, &mut off, pal);
                                 });
                                 ui.label(
                                     RichText::new(tr(
@@ -2523,7 +2758,7 @@ impl SenkronApp {
                                         "No Bluetooth adapter detected",
                                     ))
                                         .font(FontId::new(11.5, FontFamily::Proportional))
-                                        .color(MUTED_STEEL),
+                                        .color(pal.ink_muted),
                                 );
                             }
                         });
@@ -2537,10 +2772,10 @@ impl SenkronApp {
                             let adv_btn = egui::Button::new(
                                 RichText::new(adv_lbl)
                                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 30.0));
                             if ui.add(adv_btn).clicked() {
@@ -2553,10 +2788,11 @@ impl SenkronApp {
     }
 
     fn render_home_advanced_drawer(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 32.0).max(180.0);
         Frame::none()
-            .fill(MUTED_CARD)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_muted)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2598,10 +2834,11 @@ impl SenkronApp {
     }
 
     fn render_adb_bridge_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 32.0).max(120.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2612,21 +2849,21 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("Otomatik USB Köprüsü", "Automatic USB Bridge"))
                                 .font(FontId::new(13.5, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         if self.adb_bridge_active {
-                            status_pill(ui, tr("Aktif", "Active"), SYNC_EMERALD, SYNC_EMERALD_WASH);
+                            status_pill(ui, tr("Aktif", "Active"), pal.emerald, pal.emerald_wash);
                         } else {
                             status_pill(
                                 ui,
                                 tr("Beklemede", "Standby"),
-                                MUTED_STEEL,
-                                RECESSED_STONE,
+                                pal.ink_muted,
+                                pal.surface_recessed,
                             );
                         }
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let mut enabled = self.adb_usb_bridge_enabled;
-                            if emerald_switch(ui, &mut enabled) {
+                            if emerald_switch(ui, &mut enabled, pal) {
                                 self.adb_usb_bridge_enabled = enabled;
                                 let eng = Arc::clone(&self.engine);
                                 self.rt.spawn(async move {
@@ -2642,7 +2879,7 @@ impl SenkronApp {
                             "Automatically connects with zero clicks when USB Debugging is enabled",
                         ))
                         .font(FontId::new(12.0, FontFamily::Proportional))
-                        .color(GRAPHITE_BODY),
+                        .color(pal.ink_body),
                     );
                     ui.add_space(4.0);
                     ui.label(
@@ -2652,17 +2889,18 @@ impl SenkronApp {
                             format!("Yerel USB köprüsü · Port {}", self.ws_port)
                         })
                             .font(FontId::new(11.0, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 });
             });
     }
 
     fn render_smooth_edge_drawer_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 32.0).max(120.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2677,7 +2915,7 @@ impl SenkronApp {
                                 "Remove Screen Edge Snapping (Smooth Window Dragging)",
                             ))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
                         .changed()
                         && set_smooth_edge_auto_enabled(smooth_edge_cb)
@@ -2691,7 +2929,7 @@ impl SenkronApp {
                             "Automatically disables Windows edge snapping while 2nd Display is active",
                         ))
                         .font(FontId::new(12.0, FontFamily::Proportional))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                     );
                     ui.add_space(8.0);
                     let link_btn = egui::Button::new(
@@ -2700,10 +2938,10 @@ impl SenkronApp {
                             "Virtual Display Driver -> Media & Screen",
                         ))
                             .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     )
-                    .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_recessed)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(8.0))
                     .min_size(Vec2::new(0.0, 30.0));
                     if ui.add(link_btn).clicked() {
@@ -2717,10 +2955,11 @@ impl SenkronApp {
     }
 
     fn render_suitability_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let card_inner = (width - 32.0).max(120.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -2731,19 +2970,19 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("Bağlantı Uygunluğu", "Connection Suitability"))
                                 .font(FontId::new(14.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let (btn_bg, btn_fg, btn_label) = if self.suitability_testing {
                                 (
-                                    SEARCHING_AMBER_WASH,
-                                    SEARCHING_AMBER,
+                                    pal.amber_wash,
+                                    pal.amber,
                                     tr("Test Ediliyor...", "Testing..."),
                                 )
                             } else {
                                 (
-                                    RECESSED_STONE,
-                                    CHARCOAL_INK,
+                                    pal.surface_recessed,
+                                    pal.ink_primary,
                                     tr("Bağlantı Uygunluğunu Test Et", "Test Connection Suitability"),
                                 )
                             };
@@ -2753,7 +2992,7 @@ impl SenkronApp {
                                     .color(btn_fg),
                             )
                             .fill(btn_bg)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 32.0));
                             if ui
@@ -2773,9 +3012,9 @@ impl SenkronApp {
                         ui.add_space(10.0);
                         let (bg, border, fg, title, subtitle) = match report.status {
                             SuitabilityStatus::DirectReady => (
-                                SYNC_EMERALD_WASH,
-                                Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 64),
-                                SYNC_EMERALD,
+                                pal.emerald_wash,
+                                pal.emerald_border,
+                                pal.emerald,
                                 tr("Doğrudan Bağlantıya Uygun", "Direct Connection Ready"),
                                 tr(
                                     "Aracısız hızlı uzaktan erişim hazır",
@@ -2783,9 +3022,9 @@ impl SenkronApp {
                                 ),
                             ),
                             SuitabilityStatus::Restricted => (
-                                SEARCHING_AMBER_WASH,
-                                Color32::from_rgba_unmultiplied(0xA1, 0x62, 0x07, 64),
-                                SEARCHING_AMBER,
+                                pal.amber_wash,
+                                pal.amber_border,
+                                pal.amber,
                                 tr("Kısıtlı Ağ", "Restricted Network"),
                                 tr(
                                     "Karşı cihaz uygunsa çalışır",
@@ -2793,9 +3032,9 @@ impl SenkronApp {
                                 ),
                             ),
                             SuitabilityStatus::Blocked => (
-                                CRIMSON_WASH,
-                                Color32::from_rgba_unmultiplied(0xB9, 0x1C, 0x1C, 64),
-                                CRIMSON_DELETE,
+                                pal.crimson_wash,
+                                pal.crimson_border,
+                                pal.crimson,
                                 tr("Engelli / İnternet Yok", "Blocked / No Internet"),
                                 tr(
                                     "Ağ erişimi veya doğrudan bağlantı desteklenmiyor",
@@ -2823,7 +3062,7 @@ impl SenkronApp {
                                     ui.label(
                                         RichText::new(subtitle)
                                             .font(FontId::new(12.5, FontFamily::Proportional))
-                                            .color(GRAPHITE_BODY),
+                                            .color(pal.ink_body),
                                     );
                                 });
                             });
@@ -2831,7 +3070,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(&report.nat_label)
                                 .font(FontId::new(11.0, FontFamily::Monospace))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                     }
                 });
@@ -2839,6 +3078,7 @@ impl SenkronApp {
     }
 
     fn render_notes(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         let total_w = ui.available_width();
         let rail_w = if total_w < 860.0 { 170.0 } else { 220.0 };
         let editor_w = if total_w < 860.0 { 290.0 } else { 380.0 };
@@ -2848,15 +3088,15 @@ impl SenkronApp {
             .resizable(false)
             .frame(
                 Frame::none()
-                    .fill(WARM_PAPER)
+                    .fill(pal.canvas_bg)
                     .inner_margin(Margin::same(14.0))
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper)),
             )
             .show_inside(ui, |ui| {
                 ui.label(
                     RichText::new(tr("FİLTRELER", "FILTERS"))
                         .font(FontId::new(11.5, FontFamily::Name("display_bold".into())))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                 );
                 ui.add_space(8.0);
 
@@ -2869,12 +3109,12 @@ impl SenkronApp {
                 let all_btn = egui::Button::new(
                     RichText::new(all_lbl)
                         .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                        .color(if all_active { PURE_PAPER } else { CHARCOAL_INK }),
+                        .color(if all_active { pal.chip_active_fg } else { pal.ink_primary }),
                 )
                 .fill(if all_active {
-                    CHARCOAL_INK
+                    pal.chip_active_bg
                 } else {
-                    RECESSED_STONE
+                    pal.surface_recessed
                 })
                 .rounding(Rounding::same(255.0));
                 if ui.add_sized([ui.available_width(), 34.0], all_btn).clicked() {
@@ -2892,12 +3132,12 @@ impl SenkronApp {
                 let pin_btn = egui::Button::new(
                     RichText::new(pin_lbl)
                         .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                        .color(if pin_active { PURE_PAPER } else { CHARCOAL_INK }),
+                        .color(if pin_active { pal.chip_active_fg } else { pal.ink_primary }),
                 )
                 .fill(if pin_active {
-                    CHARCOAL_INK
+                    pal.chip_active_bg
                 } else {
-                    RECESSED_STONE
+                    pal.surface_recessed
                 })
                 .rounding(Rounding::same(255.0));
                 if ui.add_sized([ui.available_width(), 34.0], pin_btn).clicked() {
@@ -2908,7 +3148,7 @@ impl SenkronApp {
                 ui.label(
                     RichText::new(tr("AĞDAKİ CİHAZLAR", "DEVICES ON NETWORK"))
                         .font(FontId::new(11.5, FontFamily::Name("display_bold".into())))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                 );
                 ui.add_space(8.0);
                 if self.peers.is_empty() && self.discovered.is_empty() {
@@ -2918,13 +3158,13 @@ impl SenkronApp {
                             "Searching for devices on network...",
                         ))
                             .font(FontId::new(12.5, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 } else {
                     for p in &self.peers {
                         Frame::none()
-                            .fill(PURE_PAPER)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_elevated)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::symmetric(10.0, 8.0))
                             .show(ui, |ui| {
@@ -2932,14 +3172,14 @@ impl SenkronApp {
                                 ui.horizontal(|ui| {
                                     let (dr, _) =
                                         ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
-                                    ui.painter().circle_filled(dr.center(), 3.5, SYNC_EMERALD);
+                                    ui.painter().circle_filled(dr.center(), 3.5, pal.emerald);
                                     ui.label(
                                         RichText::new(&p.device_name)
                                             .font(FontId::new(
                                                 12.5,
                                                 FontFamily::Name("ui_semibold".into()),
                                             ))
-                                            .color(CHARCOAL_INK),
+                                            .color(pal.ink_primary),
                                     );
                                 });
                                 let rtt = p
@@ -2950,7 +3190,7 @@ impl SenkronApp {
                                 ui.label(
                                     RichText::new(format!("{endpoint} · {rtt}"))
                                         .font(FontId::new(11.0, FontFamily::Monospace))
-                                        .color(MUTED_STEEL),
+                                        .color(pal.ink_muted),
                                 );
                             });
                         ui.add_space(6.0);
@@ -2959,7 +3199,7 @@ impl SenkronApp {
 
                 ui.with_layout(egui::Layout::bottom_up(Align::Min), |ui| {
                     Frame::none()
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(10.0))
                         .inner_margin(Margin::symmetric(10.0, 8.0))
                         .show(ui, |ui| {
@@ -2971,7 +3211,7 @@ impl SenkronApp {
                                     self.ws_port
                                 ))
                                     .font(FontId::new(11.5, FontFamily::Monospace))
-                                    .color(GRAPHITE_BODY),
+                                    .color(pal.ink_body),
                             );
                         });
                 });
@@ -2982,16 +3222,16 @@ impl SenkronApp {
             .resizable(false)
             .frame(
                 Frame::none()
-                    .fill(tint_for(&self.editor_color).fill)
+                    .fill(tint_for(&self.editor_color, self.theme).fill)
                     .inner_margin(Margin::same(18.0))
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER)),
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper)),
             )
             .show_inside(ui, |ui| {
                 self.render_note_editor(ui);
             });
 
         egui::CentralPanel::default()
-            .frame(Frame::none().fill(WARM_PAPER).inner_margin(Margin::same(18.0)))
+            .frame(Frame::none().fill(pal.canvas_bg).inner_margin(Margin::same(18.0)))
             .show_inside(ui, |ui| {
                 let query = self.note_search.trim().to_lowercase();
                 let filtered: Vec<NoteCard> = self
@@ -3015,12 +3255,12 @@ impl SenkronApp {
                         ui.vertical_centered(|ui| {
                             let (ill_rect, _) =
                                 ui.allocate_exact_size(Vec2::splat(72.0), Sense::hover());
-                            paint_empty_notebook_illustration(ui.painter(), ill_rect);
+                            paint_empty_notebook_illustration(ui.painter(), ill_rect, pal);
                             ui.add_space(12.0);
                             ui.label(
                                 RichText::new(tr("Henüz not yok", "No notes yet"))
                                     .font(FontId::new(18.0, FontFamily::Name("display_bold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             );
                             ui.add_space(4.0);
                             ui.label(
@@ -3029,15 +3269,15 @@ impl SenkronApp {
                                     "Create your first note and it will sync instantly to your connected devices.",
                                 ))
                                 .font(FontId::new(13.5, FontFamily::Proportional))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                             );
                             ui.add_space(14.0);
                             let btn = egui::Button::new(
                                 RichText::new(tr("+ Yeni Not", "+ New Note"))
                                     .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.on_accent),
                             )
-                            .fill(BURNT_TERRACOTTA)
+                            .fill(pal.terracotta)
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 38.0));
                             if ui.add(btn).clicked() {
@@ -3058,7 +3298,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(tr("SABİTLENENLER", "PINNED"))
                                 .font(FontId::new(11.5, FontFamily::Name("display_bold".into())))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                         ui.add_space(8.0);
                         self.render_note_cards_grid(ui, &pinned);
@@ -3070,7 +3310,7 @@ impl SenkronApp {
                             ui.label(
                                 RichText::new(tr("DİĞER NOTLAR", "OTHER NOTES"))
                                     .font(FontId::new(11.5, FontFamily::Name("display_bold".into())))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                             );
                             ui.add_space(8.0);
                         }
@@ -3081,6 +3321,7 @@ impl SenkronApp {
     }
 
     fn render_note_cards_grid(&mut self, ui: &mut egui::Ui, cards: &[NoteCard]) {
+        let pal = self.palette();
         let avail = ui.available_width();
         let gap = 14.0;
         let cols = ((avail + gap) / 234.0).floor().max(1.0) as usize;
@@ -3091,9 +3332,9 @@ impl SenkronApp {
                 ui.spacing_mut().item_spacing.x = gap;
                 for card in chunk {
                     let selected = self.selected_note_id.as_deref() == Some(&card.id);
-                    let tint = tint_for(&card.color);
+                    let tint = tint_for(&card.color, self.theme);
                     let border_stroke = if selected {
-                        Stroke::new(1.5_f32, BURNT_TERRACOTTA)
+                        Stroke::new(1.5_f32, pal.terracotta)
                     } else {
                         Stroke::new(1.0_f32, tint.border)
                     };
@@ -3118,7 +3359,7 @@ impl SenkronApp {
                                             15.5,
                                             FontFamily::Name("display_bold".into()),
                                         ))
-                                        .color(CHARCOAL_INK),
+                                        .color(pal.ink_primary),
                                 );
                                 if card.pinned {
                                     ui.with_layout(
@@ -3127,7 +3368,7 @@ impl SenkronApp {
                                             ui.label(
                                                 RichText::new(tr("Sabit", "Pinned"))
                                                     .font(FontId::new(10.5, FontFamily::Monospace))
-                                                    .color(BURNT_TERRACOTTA),
+                                                    .color(pal.terracotta),
                                             );
                                         },
                                     );
@@ -3143,9 +3384,9 @@ impl SenkronApp {
                                 RichText::new(truncate_chars(body_preview, 120))
                                     .font(FontId::new(13.5, FontFamily::Proportional))
                                     .color(if card.body.trim().is_empty() {
-                                        MUTED_STEEL
+                                        pal.ink_muted
                                     } else {
-                                        GRAPHITE_BODY
+                                        pal.ink_body
                                     }),
                             );
                             ui.add_space(10.0);
@@ -3153,7 +3394,7 @@ impl SenkronApp {
                                 ui.label(
                                     RichText::new(format_hhmm(card.updated_at))
                                         .font(FontId::new(11.5, FontFamily::Monospace))
-                                        .color(MUTED_STEEL),
+                                        .color(pal.ink_muted),
                                 );
                                 ui.with_layout(
                                     egui::Layout::right_to_left(Align::Center),
@@ -3170,7 +3411,7 @@ impl SenkronApp {
                                         ui.label(
                                             RichText::new(src)
                                                 .font(FontId::new(11.0, FontFamily::Monospace))
-                                                .color(MUTED_STEEL),
+                                                .color(pal.ink_muted),
                                         );
                                     },
                                 );
@@ -3190,6 +3431,7 @@ impl SenkronApp {
     }
 
     fn render_note_editor(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         let Some(note_id) = self.selected_note_id.clone() else {
             ui.centered_and_justified(|ui| {
                 ui.label(
@@ -3198,7 +3440,7 @@ impl SenkronApp {
                         "Select a note to edit or create a + New Note.",
                     ))
                         .font(FontId::new(14.0, FontFamily::Proportional))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                 );
             });
             return;
@@ -3206,7 +3448,7 @@ impl SenkronApp {
 
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 6.0;
-            for tint in NOTE_TINTS {
+            for tint in note_tints(self.theme) {
                 let is_curr = self.editor_color == tint.key;
                 let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::click());
                 ui.painter().circle_filled(rect.center(), 8.5, tint.swatch);
@@ -3216,9 +3458,9 @@ impl SenkronApp {
                     Stroke::new(
                         if is_curr { 2.0 } else { 1.0_f32 },
                         if is_curr {
-                            BURNT_TERRACOTTA
+                            pal.terracotta
                         } else {
-                            FOCUSED_STONE_BORDER
+                            pal.border_focused
                         },
                     ),
                 );
@@ -3233,9 +3475,9 @@ impl SenkronApp {
                 let del_btn = egui::Button::new(
                     RichText::new(tr("Sil", "Delete"))
                         .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                        .color(CRIMSON_DELETE),
+                        .color(pal.crimson),
                 )
-                .fill(CRIMSON_WASH)
+                .fill(pal.crimson_wash)
                 .stroke(Stroke::NONE)
                 .rounding(Rounding::same(8.0));
                 if ui.add(del_btn).clicked() {
@@ -3256,15 +3498,15 @@ impl SenkronApp {
                     })
                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
                     .color(if self.editor_pinned {
-                        BURNT_TERRACOTTA
+                        pal.terracotta
                     } else {
-                        CHARCOAL_INK
+                        pal.ink_primary
                     }),
                 )
                 .fill(if self.editor_pinned {
-                    TERRACOTTA_WASH
+                    pal.terracotta_wash
                 } else {
-                    RECESSED_STONE
+                    pal.surface_recessed
                 })
                 .rounding(Rounding::same(8.0));
                 if ui.add(pin_btn).clicked() {
@@ -3281,15 +3523,15 @@ impl SenkronApp {
                 status_pill(
                     ui,
                     tr("Yerel Kayıt", "Local Only"),
-                    MUTED_STEEL,
-                    RECESSED_STONE,
+                    pal.ink_muted,
+                    pal.surface_recessed,
                 );
             } else {
                 status_pill(
                     ui,
                     tr("Anlık Eşitlendi", "Live Synced"),
-                    SYNC_EMERALD,
-                    SYNC_EMERALD_WASH,
+                    pal.emerald,
+                    pal.emerald_wash,
                 );
             }
         });
@@ -3303,7 +3545,7 @@ impl SenkronApp {
                 .frame(false)
                 .desired_width(f32::INFINITY)
                 .font(FontId::new(23.0, FontFamily::Name("display_bold".into())))
-                .text_color(CHARCOAL_INK),
+                .text_color(pal.ink_primary),
         );
         if title_resp.changed() {
             self.editor_dirty_at = Some(Instant::now());
@@ -3318,7 +3560,7 @@ impl SenkronApp {
                     .hint_text(tr("Notunuzu buraya yazın...", "Write your note here..."))
                     .frame(false)
                     .font(FontId::new(15.0, FontFamily::Proportional))
-                    .text_color(GRAPHITE_BODY),
+                    .text_color(pal.ink_body),
             );
             if body_resp.changed() {
                 self.editor_dirty_at = Some(Instant::now());
@@ -3327,6 +3569,7 @@ impl SenkronApp {
     }
 
     fn render_files(&mut self, ui: &mut egui::Ui) {
+        let pal = self.palette();
         let is_hovering_file = ui.ctx().input(|i| !i.raw.hovered_files.is_empty());
         let bt_only = self.is_bt_only();
         if !bt_only {
@@ -3348,8 +3591,8 @@ impl SenkronApp {
 
                 if show_bt_large_warn {
                     Frame::none()
-                        .fill(SLATE_WASH)
-                        .stroke(Stroke::new(1.0_f32, SLATE_BORDER))
+                        .fill(pal.slate_wash)
+                        .stroke(Stroke::new(1.0_f32, pal.slate_border))
                         .rounding(Rounding::same(12.0))
                         .inner_margin(Margin::symmetric(14.0, 10.0))
                         .show(ui, |ui| {
@@ -3358,14 +3601,14 @@ impl SenkronApp {
                                 ui.spacing_mut().item_spacing.x = 8.0;
                                 let (dot_r, _) =
                                     ui.allocate_exact_size(Vec2::splat(7.0), Sense::hover());
-                                ui.painter().circle_filled(dot_r.center(), 3.5, SLATE_INK);
+                                ui.painter().circle_filled(dot_r.center(), 3.5, pal.slate_ink);
                                 ui.label(
                                     RichText::new(tr(
                                         "Bluetooth üzerinden büyük dosya aktarımı yavaş olabilir (~200 KB/sn). Ev Wi-Fi veya USB önerilir.",
                                         "Large file transfers over Bluetooth can be slow (~200 KB/s). Home Wi-Fi or USB is recommended.",
                                     ))
                                     .font(FontId::new(12.5, FontFamily::Proportional))
-                                    .color(SLATE_INK),
+                                    .color(pal.slate_ink),
                                 );
                             });
                         });
@@ -3373,9 +3616,9 @@ impl SenkronApp {
                 }
 
                 let (dz_bg, dz_border) = if is_hovering_file {
-                    (TERRACOTTA_WASH, Stroke::new(2.0_f32, BURNT_TERRACOTTA))
+                    (pal.terracotta_wash, Stroke::new(2.0_f32, pal.terracotta))
                 } else {
-                    (PURE_PAPER, Stroke::new(1.5_f32, FOCUSED_STONE_BORDER))
+                    (pal.surface_elevated, Stroke::new(1.5_f32, pal.border_focused))
                 };
                 Frame::none()
                     .fill(dz_bg)
@@ -3391,7 +3634,7 @@ impl SenkronApp {
                                     "Send files instantly to your connected devices",
                                 ))
                                     .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             );
                             ui.add_space(6.0);
                             ui.label(
@@ -3400,7 +3643,7 @@ impl SenkronApp {
                                     "Drop files here or select them — end-to-end encrypted direct transfer with SHA-256 verification",
                                 ))
                                 .font(FontId::new(13.5, FontFamily::Proportional))
-                                .color(GRAPHITE_BODY),
+                                .color(pal.ink_body),
                             );
                             ui.add_space(14.0);
 
@@ -3438,12 +3681,12 @@ impl SenkronApp {
                                             13.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(PURE_PAPER),
+                                        .color(pal.on_accent),
                                 )
                                 .fill(if connected {
-                                    BURNT_TERRACOTTA
+                                    pal.terracotta
                                 } else {
-                                    MUTED_STEEL
+                                    pal.ink_muted
                                 })
                                 .stroke(Stroke::NONE)
                                 .rounding(Rounding::same(10.0))
@@ -3466,10 +3709,10 @@ impl SenkronApp {
                                             13.0,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(CHARCOAL_INK),
+                                        .color(pal.ink_primary),
                                 )
-                                .fill(RECESSED_STONE)
-                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                                .fill(pal.surface_recessed)
+                                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(open_dir_btn).clicked() {
@@ -3482,10 +3725,10 @@ impl SenkronApp {
                                             13.0,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(CHARCOAL_INK),
+                                        .color(pal.ink_primary),
                                 )
-                                .fill(RECESSED_STONE)
-                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                                .fill(pal.surface_recessed)
+                                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(change_dir_btn).clicked() {
@@ -3510,10 +3753,10 @@ impl SenkronApp {
                                             12.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(GRAPHITE_BODY),
+                                        .color(pal.ink_body),
                                 )
-                                .fill(PURE_PAPER)
-                                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                                .fill(pal.surface_elevated)
+                                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(0.0, 40.0));
                                 if ui.add(reset_dir_btn).clicked() {
@@ -3541,7 +3784,7 @@ impl SenkronApp {
                                         "Connect a phone first (USB, Wi-Fi, Remote P2P, or Bluetooth)",
                                     ))
                                         .font(FontId::new(12.0, FontFamily::Proportional))
-                                        .color(SEARCHING_AMBER),
+                                        .color(pal.amber),
                                 );
                             }
 
@@ -3553,7 +3796,7 @@ impl SenkronApp {
                                     format!("Kayıt klasörü: {}", self.downloads_dir)
                                 })
                                     .font(FontId::new(11.5, FontFamily::Monospace))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                             );
                         });
                     });
@@ -3618,25 +3861,26 @@ impl SenkronApp {
         col_w: f32,
         active: &[TransferView],
     ) {
+        let pal = self.palette();
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(tr("Aktif Transferler", "Active Transfers"))
                     .font(FontId::new(16.0, FontFamily::Name("display_bold".into())))
-                    .color(CHARCOAL_INK),
+                    .color(pal.ink_primary),
             );
             let active_lbl = if is_en() {
                 format!("{} Active", active.len())
             } else {
                 format!("{} İşlem", active.len())
             };
-            status_pill(ui, &active_lbl, GRAPHITE_BODY, RECESSED_STONE);
+            status_pill(ui, &active_lbl, pal.ink_body, pal.surface_recessed);
         });
         ui.add_space(10.0);
 
         if active.is_empty() {
             Frame::none()
-                .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_elevated)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(16.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -3647,7 +3891,7 @@ impl SenkronApp {
                             "No active file transfers.",
                         ))
                             .font(FontId::new(13.5, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 });
         } else {
@@ -3664,24 +3908,25 @@ impl SenkronApp {
         col_w: f32,
         completed: &[TransferView],
     ) {
+        let pal = self.palette();
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new(tr("Tamamlananlar", "Completed"))
                     .font(FontId::new(16.0, FontFamily::Name("display_bold".into())))
-                    .color(CHARCOAL_INK),
+                    .color(pal.ink_primary),
             );
             let done_lbl = if is_en() {
                 format!("{} Files", completed.len())
             } else {
                 format!("{} Dosya", completed.len())
             };
-            status_pill(ui, &done_lbl, GRAPHITE_BODY, RECESSED_STONE);
+            status_pill(ui, &done_lbl, pal.ink_body, pal.surface_recessed);
             if !completed.is_empty() {
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                     let clr_btn = egui::Button::new(
                         RichText::new(tr("Tümünü Temizle", "Clear All"))
                             .font(FontId::new(12.0, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     )
                     .fill(Color32::TRANSPARENT)
                     .stroke(Stroke::NONE);
@@ -3698,8 +3943,8 @@ impl SenkronApp {
 
         if completed.is_empty() {
             Frame::none()
-                .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_elevated)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(16.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -3710,7 +3955,7 @@ impl SenkronApp {
                             "No completed transfers yet.",
                         ))
                             .font(FontId::new(13.5, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 });
         } else {
@@ -3722,11 +3967,12 @@ impl SenkronApp {
     }
 
     fn render_active_transfer_card(&self, ui: &mut egui::Ui, col_w: f32, tv: &TransferView) {
+        let pal = self.palette();
         let rec = &tv.record;
         let inner_w = (col_w - 32.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -3755,7 +4001,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(&rec.file_name)
                                 .font(FontId::new(15.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.label(
                             RichText::new(format!(
@@ -3764,7 +4010,7 @@ impl SenkronApp {
                                 dir_label
                             ))
                             .font(FontId::new(12.0, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                         );
                     });
 
@@ -3773,15 +4019,15 @@ impl SenkronApp {
                             status_pill(
                                 ui,
                                 tr("Onay Bekliyor", "Pending Approval"),
-                                SEARCHING_AMBER,
-                                SEARCHING_AMBER_WASH,
+                                pal.amber,
+                                pal.amber_wash,
                             );
                         } else if rec.status == "verifying" {
                             status_pill(
                                 ui,
                                 tr("Doğrulanıyor", "Verifying"),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD_WASH,
+                                pal.emerald,
+                                pal.emerald_wash,
                             );
                         } else {
                             let spd_txt = if is_en() {
@@ -3792,7 +4038,7 @@ impl SenkronApp {
                             ui.label(
                                 RichText::new(spd_txt)
                                     .font(FontId::new(12.5, FontFamily::Monospace))
-                                    .color(BURNT_TERRACOTTA),
+                                    .color(pal.terracotta),
                             );
                         }
                     });
@@ -3802,13 +4048,13 @@ impl SenkronApp {
                 let (bar_rect, _) =
                     ui.allocate_exact_size(Vec2::new(inner_w, 6.0), Sense::hover());
                 ui.painter()
-                    .rect_filled(bar_rect, Rounding::same(3.0), RECESSED_STONE);
+                    .rect_filled(bar_rect, Rounding::same(3.0), pal.surface_recessed);
                 let fill_w = bar_rect.width() * ((pct as f32) / 100.0);
                 if fill_w > 0.0 {
                     let fill_rect =
                         Rect::from_min_size(bar_rect.min, Vec2::new(fill_w, bar_rect.height()));
                     ui.painter()
-                        .rect_filled(fill_rect, Rounding::same(3.0), BURNT_TERRACOTTA);
+                        .rect_filled(fill_rect, Rounding::same(3.0), pal.terracotta);
                 }
 
                 ui.add_space(10.0);
@@ -3820,16 +4066,16 @@ impl SenkronApp {
                             format_bytes(rec.file_size)
                         ))
                         .font(FontId::new(11.5, FontFamily::Monospace))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                     );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         if rec.direction == "receive" && rec.status == "pending_approval" {
                             let accept_btn = egui::Button::new(
                                 RichText::new(tr("Kabul Et", "Accept"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.on_accent),
                             )
-                            .fill(SYNC_EMERALD)
+                            .fill(pal.emerald)
                             .rounding(Rounding::same(8.0));
                             if ui.add(accept_btn).clicked() {
                                 let eng = Arc::clone(&self.engine);
@@ -3842,9 +4088,9 @@ impl SenkronApp {
                             let reject_btn = egui::Button::new(
                                 RichText::new(tr("Reddet", "Reject"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CRIMSON_DELETE),
+                                    .color(pal.crimson),
                             )
-                            .fill(CRIMSON_WASH)
+                            .fill(pal.crimson_wash)
                             .rounding(Rounding::same(8.0));
                             if ui.add(reject_btn).clicked() {
                                 let eng = Arc::clone(&self.engine);
@@ -3858,9 +4104,9 @@ impl SenkronApp {
                             let cancel_btn = egui::Button::new(
                                 RichText::new(tr("İptal Et", "Cancel"))
                                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(CRIMSON_DELETE),
+                                    .color(pal.crimson),
                             )
-                            .fill(CRIMSON_WASH)
+                            .fill(pal.crimson_wash)
                             .rounding(Rounding::same(8.0));
                             if ui.add(cancel_btn).clicked() {
                                 let eng = Arc::clone(&self.engine);
@@ -3876,11 +4122,12 @@ impl SenkronApp {
     }
 
     fn render_completed_transfer_card(&self, ui: &mut egui::Ui, col_w: f32, tv: &TransferView) {
+        let pal = self.palette();
         let rec = &tv.record;
         let inner_w = (col_w - 28.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(14.0))
             .show(ui, |ui| {
@@ -3890,7 +4137,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(&rec.file_name)
                                 .font(FontId::new(14.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.label(
                             RichText::new(format!(
@@ -3899,7 +4146,7 @@ impl SenkronApp {
                                 format_hhmm(rec.updated_at)
                             ))
                             .font(FontId::new(11.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                         );
                     });
 
@@ -3908,32 +4155,32 @@ impl SenkronApp {
                             "verified" => status_pill(
                                 ui,
                                 tr("Doğrulandı", "Verified"),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD_WASH,
+                                pal.emerald,
+                                pal.emerald_wash,
                             ),
                             "rejected" => status_pill(
                                 ui,
                                 tr("Reddedildi", "Rejected"),
-                                CRIMSON_DELETE,
-                                CRIMSON_WASH,
+                                pal.crimson,
+                                pal.crimson_wash,
                             ),
                             "cancelled" => status_pill(
                                 ui,
                                 tr("İptal", "Cancelled"),
-                                MUTED_STEEL,
-                                RECESSED_STONE,
+                                pal.ink_muted,
+                                pal.surface_recessed,
                             ),
                             "checksum_mismatch" => status_pill(
                                 ui,
                                 tr("SHA-256 Hata", "SHA-256 Mismatch"),
-                                CRIMSON_DELETE,
-                                CRIMSON_WASH,
+                                pal.crimson,
+                                pal.crimson_wash,
                             ),
                             _ => status_pill(
                                 ui,
                                 tr("Hata", "Error"),
-                                CRIMSON_DELETE,
-                                CRIMSON_WASH,
+                                pal.crimson,
+                                pal.crimson_wash,
                             ),
                         }
                     });
@@ -3950,7 +4197,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(dir)
                             .font(FontId::new(12.0, FontFamily::Proportional))
-                            .color(GRAPHITE_BODY),
+                            .color(pal.ink_body),
                     );
                     if rec.status == "verified" {
                         let saved_exists = rec
@@ -3961,10 +4208,10 @@ impl SenkronApp {
                             let folder_btn = egui::Button::new(
                                 RichText::new(tr("Klasörü Aç", "Open Folder"))
                                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(8.0));
                             if ui.add(folder_btn).clicked() {
                                 open_folder_select_file(
@@ -3980,9 +4227,9 @@ impl SenkronApp {
                                             12.0,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(BURNT_TERRACOTTA),
+                                        .color(pal.terracotta),
                                 )
-                                .fill(TERRACOTTA_WASH)
+                                .fill(pal.terracotta_wash)
                                 .rounding(Rounding::same(8.0));
                                 if ui.add(open_file_btn).clicked() {
                                     if let Some(ref sp) = rec.saved_path {
@@ -4035,10 +4282,11 @@ impl SenkronApp {
     }
 
     fn render_clipboard_composer_col(&mut self, ui: &mut egui::Ui, col_w: f32) {
+        let pal = self.palette();
         let inner_w = (col_w - 40.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -4046,7 +4294,7 @@ impl SenkronApp {
                 ui.label(
                     RichText::new(tr("Hızlı Pano Paylaşımı", "Quick Clipboard Share"))
                         .font(FontId::new(17.0, FontFamily::Name("display_bold".into())))
-                        .color(CHARCOAL_INK),
+                        .color(pal.ink_primary),
                 );
                 ui.add_space(4.0);
                 ui.label(
@@ -4055,13 +4303,13 @@ impl SenkronApp {
                         "Instantly send text, links, or system clipboard images (Win+Shift+S) to paired devices.",
                     ))
                     .font(FontId::new(13.0, FontFamily::Proportional))
-                    .color(MUTED_STEEL),
+                    .color(pal.ink_muted),
                 );
                 ui.add_space(12.0);
 
                 Frame::none()
-                    .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_recessed)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(12.0))
                     .inner_margin(Margin::same(12.0))
                     .show(ui, |ui| {
@@ -4083,9 +4331,9 @@ impl SenkronApp {
                     let paste_btn = egui::Button::new(
                         RichText::new(tr("Sistem Panosunu Yapıştır", "Paste System Clipboard"))
                             .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     )
-                    .fill(RECESSED_STONE)
+                    .fill(pal.surface_recessed)
                     .rounding(Rounding::same(10.0))
                     .min_size(Vec2::new(0.0, 36.0));
                     if ui.add(paste_btn).clicked() {
@@ -4122,9 +4370,9 @@ impl SenkronApp {
                     let send_btn = egui::Button::new(
                         RichText::new(tr("Panoyu Gönder", "Send Clipboard"))
                             .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                            .color(PURE_PAPER),
+                            .color(pal.on_accent),
                     )
-                    .fill(BURNT_TERRACOTTA)
+                    .fill(pal.terracotta)
                     .stroke(Stroke::NONE)
                     .rounding(Rounding::same(10.0))
                     .min_size(Vec2::new(0.0, 36.0));
@@ -4162,10 +4410,11 @@ impl SenkronApp {
         ui: &mut egui::Ui,
         col_w: f32,
     ) {
+        let pal = self.palette();
         let inner_w = (col_w - 36.0).max(160.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -4174,20 +4423,20 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("Son Pano Öğeleri", "Recent Clipboard Items"))
                             .font(FontId::new(17.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.label(
                         RichText::new(format!("({} / 30)", self.clipboard_items.len()))
                             .font(FontId::new(12.0, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let clr = egui::Button::new(
                             RichText::new(tr("Geçmişi Temizle", "Clear History"))
                                 .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                .color(CRIMSON_DELETE),
+                                .color(pal.crimson),
                         )
-                        .fill(CRIMSON_WASH)
+                        .fill(pal.crimson_wash)
                         .rounding(Rounding::same(8.0));
                         if ui.add(clr).clicked() {
                             let eng = Arc::clone(&self.engine);
@@ -4211,12 +4460,12 @@ impl SenkronApp {
                         let btn = egui::Button::new(
                             RichText::new(label)
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(if active { PURE_PAPER } else { CHARCOAL_INK }),
+                                .color(if active { pal.chip_active_fg } else { pal.ink_primary }),
                         )
                         .fill(if active {
-                            CHARCOAL_INK
+                            pal.chip_active_bg
                         } else {
-                            RECESSED_STONE
+                            pal.surface_recessed
                         })
                         .rounding(Rounding::same(255.0));
                         if ui.add(btn).clicked() {
@@ -4227,8 +4476,8 @@ impl SenkronApp {
 
                 ui.add_space(10.0);
                 Frame::none()
-                    .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_recessed)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(10.0))
                     .inner_margin(Margin::symmetric(10.0, 6.0))
                     .show(ui, |ui| {
@@ -4263,8 +4512,8 @@ impl SenkronApp {
 
         if items.is_empty() {
             Frame::none()
-                .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_elevated)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(14.0))
                 .inner_margin(Margin::same(20.0))
                 .show(ui, |ui| {
@@ -4272,7 +4521,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("Henüz pano öğesi yok.", "No clipboard items yet."))
                             .font(FontId::new(13.5, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 });
         } else {
@@ -4290,11 +4539,12 @@ impl SenkronApp {
         col_w: f32,
         item: &ClipboardItem,
     ) {
-        let card_bg = if item.pinned { SAND_FILL } else { PURE_PAPER };
+        let pal = self.palette();
+        let card_bg = if item.pinned { pal.pinned_fill } else { pal.surface_elevated };
         let card_border = if item.pinned {
-            Color32::from_rgb(0xEA, 0xE0, 0xCC)
+            pal.pinned_border
         } else {
-            WHISPER_BORDER
+            pal.border_whisper
         };
         let inner_w = (col_w - 32.0).max(160.0);
         let tex_opt = if item.kind == "image" {
@@ -4313,31 +4563,31 @@ impl SenkronApp {
                 ui.horizontal(|ui| {
                     match item.kind.as_str() {
                         "url" => {
-                            status_pill(ui, tr("Bağlantı", "Link"), CHARCOAL_INK, SLATE_FILL)
+                            status_pill(ui, tr("Bağlantı", "Link"), pal.ink_primary, pal.slate_wash)
                         }
                         "image" => status_pill(
                             ui,
                             tr("Görsel", "Image"),
-                            BURNT_TERRACOTTA,
-                            TERRACOTTA_WASH,
+                            pal.terracotta,
+                            pal.terracotta_wash,
                         ),
                         _ => status_pill(
                             ui,
                             tr("Metin", "Text"),
-                            GRAPHITE_BODY,
-                            RECESSED_STONE,
+                            pal.ink_body,
+                            pal.surface_recessed,
                         ),
                     }
                     ui.label(
                         RichText::new(&item.source_device_name)
                             .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                            .color(GRAPHITE_BODY),
+                            .color(pal.ink_body),
                     );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         ui.label(
                             RichText::new(format_hhmm(item.created_at))
                                 .font(FontId::new(11.5, FontFamily::Monospace))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                     });
                 });
@@ -4355,8 +4605,8 @@ impl SenkronApp {
                         let scale = (max_w / ts.x.max(1.0)).min(max_h / ts.y.max(1.0)).min(1.0);
                         let disp = Vec2::new((ts.x * scale).max(24.0), (ts.y * scale).max(24.0));
                         Frame::none()
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::same(4.0))
                             .show(ui, |ui| {
@@ -4367,7 +4617,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(dims)
                             .font(FontId::new(12.0, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                 } else {
                     let content_font = if item.kind == "url" {
@@ -4379,9 +4629,9 @@ impl SenkronApp {
                         RichText::new(truncate_chars(&item.content, 280))
                             .font(content_font)
                             .color(if item.kind == "url" {
-                                BURNT_TERRACOTTA
+                                pal.terracotta
                             } else {
-                                CHARCOAL_INK
+                                pal.ink_primary
                             }),
                     );
                 }
@@ -4402,12 +4652,12 @@ impl SenkronApp {
                     let copy_btn = egui::Button::new(
                         RichText::new(copy_label)
                             .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                            .color(PURE_PAPER),
+                            .color(pal.on_accent),
                     )
                     .fill(if is_copied {
-                        SYNC_EMERALD
+                        pal.emerald
                     } else {
-                        BURNT_TERRACOTTA
+                        pal.terracotta
                     })
                     .rounding(Rounding::same(8.0));
                     if ui.add(copy_btn).clicked() {
@@ -4428,9 +4678,9 @@ impl SenkronApp {
                         let save_btn = egui::Button::new(
                             RichText::new(tr("Kaydet", "Save"))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(8.0));
                         if ui.add(save_btn).clicked() {
                             if let Some(raw) = self.load_item_raw_bytes(item) {
@@ -4463,15 +4713,15 @@ impl SenkronApp {
                         })
                         .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
                         .color(if item.pinned {
-                            BURNT_TERRACOTTA
+                            pal.terracotta
                         } else {
-                            CHARCOAL_INK
+                            pal.ink_primary
                         }),
                     )
                     .fill(if item.pinned {
-                        TERRACOTTA_WASH
+                        pal.terracotta_wash
                     } else {
-                        RECESSED_STONE
+                        pal.surface_recessed
                     })
                     .rounding(Rounding::same(8.0));
                     if ui.add(pin_btn).clicked() {
@@ -4486,9 +4736,9 @@ impl SenkronApp {
                         let del_btn = egui::Button::new(
                             RichText::new(tr("Sil", "Delete"))
                                 .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                .color(CRIMSON_DELETE),
+                                .color(pal.crimson),
                         )
-                        .fill(CRIMSON_WASH)
+                        .fill(pal.crimson_wash)
                         .rounding(Rounding::same(8.0));
                         if ui.add(del_btn).clicked() {
                             let eng = Arc::clone(&self.engine);
@@ -4730,15 +4980,16 @@ impl SenkronApp {
     }
 
     fn render_preset_selector(&mut self, ui: &mut egui::Ui, dark: bool) {
+        let pal = self.palette();
         if self.is_bt_only() {
             status_pill(
                 ui,
                 "640p · 5–8 FPS · Bluetooth",
-                if dark { PURE_PAPER } else { SLATE_INK },
+                if dark { pal.on_accent } else { pal.slate_ink },
                 if dark {
                     Color32::from_rgba_unmultiplied(43, 76, 126, 210)
                 } else {
-                    SLATE_WASH
+                    pal.slate_wash
                 },
             );
             return;
@@ -4753,11 +5004,11 @@ impl SenkronApp {
             ] {
                 let selected = self.quality_preset == preset;
                 let (fill, text_col) = if selected {
-                    (BURNT_TERRACOTTA, PURE_PAPER)
+                    (pal.terracotta, pal.on_accent)
                 } else if dark {
-                    (Color32::from_rgba_unmultiplied(63, 63, 70, 210), PURE_PAPER)
+                    (Color32::from_rgba_unmultiplied(63, 63, 70, 210), pal.on_accent)
                 } else {
-                    (RECESSED_STONE, CHARCOAL_INK)
+                    (pal.surface_recessed, pal.ink_primary)
                 };
                 let btn = egui::Button::new(
                     RichText::new(preset.label())
@@ -4768,7 +5019,7 @@ impl SenkronApp {
                 .stroke(if dark {
                     Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 40))
                 } else {
-                    Stroke::new(1.0_f32, WHISPER_BORDER)
+                    Stroke::new(1.0_f32, pal.border_whisper)
                 })
                 .rounding(Rounding::same(8.0))
                 .min_size(Vec2::new(0.0, 30.0));
@@ -4780,6 +5031,7 @@ impl SenkronApp {
     }
 
     fn render_media_fullscreen(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        let pal = self.palette();
         let avail = ui.available_size();
         let box_w = (avail.x - 16.0).max(200.0);
         let box_h = (avail.y - 16.0).max(200.0);
@@ -4801,10 +5053,10 @@ impl SenkronApp {
                             tr("Kontroller", "Controls")
                         })
                         .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                        .color(PURE_PAPER),
+                        .color(pal.on_accent),
                     )
                     .fill(if self.fs_drawer_open {
-                        BURNT_TERRACOTTA
+                        pal.terracotta
                     } else {
                         Color32::from_rgba_unmultiplied(24, 24, 27, 185)
                     })
@@ -4821,7 +5073,7 @@ impl SenkronApp {
                     let close_btn = egui::Button::new(
                         RichText::new("×")
                             .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                            .color(PURE_PAPER),
+                            .color(pal.on_accent),
                     )
                     .fill(Color32::from_rgba_unmultiplied(24, 24, 27, 185))
                     .stroke(Stroke::new(
@@ -4863,7 +5115,7 @@ impl SenkronApp {
                                 ui.label(
                                     RichText::new(tr("ÇÖZÜNÜRLÜK", "RESOLUTION"))
                                         .font(FontId::new(10.5, FontFamily::Monospace))
-                                        .color(WHISPER_BORDER),
+                                        .color(pal.on_stage_muted),
                                 );
                                 ui.add_space(6.0);
                                 self.render_preset_selector(ui, true);
@@ -4872,7 +5124,7 @@ impl SenkronApp {
                                 ui.label(
                                     RichText::new(tr("GEZİNME & DONANIM", "NAVIGATION & HARDWARE"))
                                         .font(FontId::new(10.5, FontFamily::Monospace))
-                                        .color(WHISPER_BORDER),
+                                        .color(pal.on_stage_muted),
                                 );
                                 ui.add_space(6.0);
                                 ui.horizontal_wrapped(|ui| {
@@ -4898,10 +5150,10 @@ impl SenkronApp {
                                                     12.0,
                                                     FontFamily::Name("ui_semibold".into()),
                                                 ))
-                                                .color(PURE_PAPER),
+                                                .color(pal.on_accent),
                                         )
                                         .fill(if danger {
-                                            BURNT_TERRACOTTA
+                                            pal.terracotta
                                         } else {
                                             Color32::from_rgba_unmultiplied(63, 63, 70, 210)
                                         })
@@ -4927,10 +5179,10 @@ impl SenkronApp {
                                             12.0,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(PURE_PAPER),
+                                        .color(pal.on_accent),
                                 )
                                 .fill(if self.pc_dimmed {
-                                    BURNT_TERRACOTTA
+                                    pal.terracotta
                                 } else {
                                     Color32::from_rgba_unmultiplied(63, 63, 70, 210)
                                 })
@@ -4953,6 +5205,7 @@ impl SenkronApp {
         stage_h: f32,
         is_fullscreen: bool,
     ) {
+        let pal = self.palette();
         let tex_info = self
             .remote_screen_tex
             .as_ref()
@@ -5015,7 +5268,7 @@ impl SenkronApp {
                                 ui.painter().circle_stroke(
                                     pos,
                                     radius,
-                                    Stroke::new(2.5_f32, BURNT_TERRACOTTA),
+                                    Stroke::new(2.5_f32, pal.terracotta),
                                 );
                                 ctx.request_repaint_after(Duration::from_millis(16));
                                 if elapsed >= Duration::from_millis(420) {
@@ -5133,7 +5386,7 @@ impl SenkronApp {
                 ui.label(
                     RichText::new(tr("Telefon Ekranı Bekleniyor", "Waiting for Phone Screen"))
                         .font(FontId::new(18.0, FontFamily::Name("display_bold".into())))
-                        .color(PURE_PAPER),
+                        .color(pal.on_accent),
                 );
                 ui.add_space(6.0);
                 let hint = if is_fullscreen {
@@ -5150,13 +5403,14 @@ impl SenkronApp {
                 ui.label(
                     RichText::new(hint)
                         .font(FontId::new(13.0, FontFamily::Proportional))
-                        .color(WHISPER_BORDER),
+                        .color(pal.on_stage_muted),
                 );
             });
         }
     }
 
     fn render_audio_toggle_button(&mut self, ui: &mut egui::Ui, connected: bool) {
+        let pal = self.palette();
         if self.is_bt_only() {
             let bt_disabled = egui::Button::new(
                 RichText::new(tr(
@@ -5164,10 +5418,10 @@ impl SenkronApp {
                     "Audio (Wi-Fi / USB Required)",
                 ))
                     .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                    .color(MUTED_STEEL),
+                    .color(pal.ink_muted),
             )
-            .fill(RECESSED_STONE)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_recessed)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(10.0))
             .min_size(Vec2::new(0.0, 36.0));
             ui.add_enabled(false, bt_disabled).on_disabled_hover_text(tr(
@@ -5179,16 +5433,16 @@ impl SenkronApp {
         let active = self.audio_enabled;
         let (bg, border, fg, label) = if active {
             (
-                SYNC_EMERALD_WASH,
-                Color32::from_rgba_unmultiplied(0x1E, 0x7A, 0x55, 90),
-                SYNC_EMERALD,
+                pal.emerald_wash,
+                pal.emerald_border,
+                pal.emerald,
                 tr("Ses Açık · Kapat", "Audio On · Mute"),
             )
         } else {
             (
-                RECESSED_STONE,
-                WHISPER_BORDER,
-                GRAPHITE_BODY,
+                pal.surface_recessed,
+                pal.border_whisper,
+                pal.ink_body,
                 tr("Ses Aç / Kapat", "Toggle Audio"),
             )
         };
@@ -5219,6 +5473,7 @@ impl SenkronApp {
     }
 
     fn render_bt_media_banner(&mut self, ui: &mut egui::Ui, avail_w: f32) {
+        let pal = self.palette();
         if !self.is_bt_only() {
             return;
         }
@@ -5235,8 +5490,8 @@ impl SenkronApp {
             )
         };
         Frame::none()
-            .fill(SLATE_WASH)
-            .stroke(Stroke::new(1.0_f32, SLATE_BORDER))
+            .fill(pal.slate_wash)
+            .stroke(Stroke::new(1.0_f32, pal.slate_border))
             .rounding(Rounding::same(12.0))
             .inner_margin(Margin::symmetric(16.0, 12.0))
             .show(ui, |ui| {
@@ -5244,7 +5499,7 @@ impl SenkronApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing = Vec2::new(10.0, 6.0);
                     let (dot_r, _) = ui.allocate_exact_size(Vec2::splat(8.0), Sense::hover());
-                    ui.painter().circle_filled(dot_r.center(), 4.0, SLATE_INK);
+                    ui.painter().circle_filled(dot_r.center(), 4.0, pal.slate_ink);
                     ui.vertical(|ui| {
                         ui.set_max_width((avail_w - 240.0).max(180.0));
                         ui.label(
@@ -5253,13 +5508,13 @@ impl SenkronApp {
                                 "Bluetooth Connection Active",
                             ))
                                 .font(FontId::new(13.0, FontFamily::Name("display_bold".into())))
-                                .color(SLATE_INK),
+                                .color(pal.slate_ink),
                         );
                         ui.add_space(2.0);
                         ui.label(
                             RichText::new(body)
                                 .font(FontId::new(12.5, FontFamily::Proportional))
-                                .color(GRAPHITE_BODY),
+                                .color(pal.ink_body),
                         );
                     });
                 });
@@ -5268,6 +5523,7 @@ impl SenkronApp {
     }
 
     fn render_media(&mut self, ctx: &egui::Context, ui: &mut egui::Ui) {
+        let pal = self.palette();
         egui::ScrollArea::vertical().show(ui, |ui| {
             Frame::none().inner_margin(Margin::same(24.0)).show(ui, |ui| {
                 let avail_w = ui.available_width().clamp(260.0, 1260.0);
@@ -5277,19 +5533,19 @@ impl SenkronApp {
                 let connected = !self.peers.is_empty();
                 let (badge_txt, badge_known) = self.format_wifi_badge();
                 let (badge_fg, badge_bg) = if self.is_bt_only() {
-                    (SLATE_INK, SLATE_WASH)
+                    (pal.slate_ink, pal.slate_wash)
                 } else if self.best_peer().is_some_and(|p| p.transport == "usb") {
-                    (CHARCOAL_INK, RECESSED_STONE)
+                    (pal.ink_primary, pal.surface_recessed)
                 } else if self.best_peer().is_some_and(|p| p.transport == "p2p") {
-                    (BURNT_TERRACOTTA, TERRACOTTA_WASH)
+                    (pal.terracotta, pal.terracotta_wash)
                 } else if badge_known {
-                    (SYNC_EMERALD, SYNC_EMERALD_WASH)
+                    (pal.emerald, pal.emerald_wash)
                 } else {
-                    (MUTED_STEEL, RECESSED_STONE)
+                    (pal.ink_muted, pal.surface_recessed)
                 };
                 Frame::none()
-                    .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_elevated)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(12.0))
                     .inner_margin(Margin::symmetric(16.0, 8.0))
                     .show(ui, |ui| {
@@ -5304,8 +5560,8 @@ impl SenkronApp {
                                 } else {
                                     tr("Bağlı Değil", "Disconnected")
                                 },
-                                if connected { badge_fg } else { MUTED_STEEL },
-                                if connected { badge_bg } else { RECESSED_STONE },
+                                if connected { badge_fg } else { pal.ink_muted },
+                                if connected { badge_bg } else { pal.surface_recessed },
                             );
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 self.render_audio_toggle_button(ui, connected);
@@ -5355,10 +5611,11 @@ impl SenkronApp {
     }
 
     fn render_media_watch_stage(&mut self, ctx: &egui::Context, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 36.0).max(200.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5387,17 +5644,17 @@ impl SenkronApp {
                             )
                         };
                         if self.phone_stream_active {
-                            status_pill(ui, &tele_txt, SYNC_EMERALD, SYNC_EMERALD_WASH);
+                            status_pill(ui, &tele_txt, pal.emerald, pal.emerald_wash);
                         } else {
-                            status_pill(ui, &tele_txt, MUTED_STEEL, RECESSED_STONE);
+                            status_pill(ui, &tele_txt, pal.ink_muted, pal.surface_recessed);
                         }
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             let fs_btn = egui::Button::new(
                                 RichText::new(tr("Tam Ekran", "Fullscreen"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.chip_active_fg),
                             )
-                            .fill(CHARCOAL_INK)
+                            .fill(pal.chip_active_bg)
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 30.0));
                             if ui
@@ -5414,7 +5671,7 @@ impl SenkronApp {
                                         "Click · Hold (420ms) · Drag",
                                     ))
                                         .font(FontId::new(11.0, FontFamily::Monospace))
-                                        .color(MUTED_STEEL),
+                                        .color(pal.ink_muted),
                                 );
                             }
                         });
@@ -5424,8 +5681,8 @@ impl SenkronApp {
 
                     let stage_h = 520.0f32.min((ctx.screen_rect().height() - 240.0).max(320.0));
                     Frame::none()
-                        .fill(CHARCOAL_INK)
-                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                        .fill(pal.stage_dark)
+                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                         .rounding(Rounding::same(16.0))
                         .inner_margin(Margin::same(12.0))
                         .show(ui, |ui| {
@@ -5438,12 +5695,13 @@ impl SenkronApp {
     }
 
     fn render_media_watch_controls(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         let inner_w = (width - 36.0).max(160.0);
 
         // 1. Stream control card
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5452,7 +5710,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("YAYIN KONTROLÜ", "STREAM CONTROL"))
                             .font(FontId::new(11.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(10.0);
                     let connected = !self.peers.is_empty();
@@ -5466,14 +5724,14 @@ impl SenkronApp {
                         let start_btn = egui::Button::new(
                             RichText::new(start_lbl)
                                 .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                .color(PURE_PAPER),
+                                .color(pal.on_accent),
                         )
                         .fill(if !connected {
-                            MUTED_STEEL
+                            pal.ink_muted
                         } else if bt_only {
-                            SLATE_INK
+                            pal.slate_ink
                         } else {
-                            BURNT_TERRACOTTA
+                            pal.terracotta
                         })
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(inner_w, 38.0));
@@ -5512,16 +5770,16 @@ impl SenkronApp {
                                     "Connect a phone first (USB, Wi-Fi, Remote P2P, or Bluetooth)",
                                 ))
                                     .font(FontId::new(12.0, FontFamily::Proportional))
-                                    .color(SEARCHING_AMBER),
+                                    .color(pal.amber),
                             );
                         }
                     } else {
                         let stop_btn = egui::Button::new(
                             RichText::new(tr("Yayını Durdur", "Stop Stream"))
                                 .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CRIMSON_DELETE),
+                                .color(pal.crimson),
                         )
-                        .fill(CRIMSON_WASH)
+                        .fill(pal.crimson_wash)
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(inner_w, 38.0));
                         if ui.add(stop_btn).clicked() {
@@ -5537,7 +5795,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("ÇÖZÜNÜRLÜK", "RESOLUTION"))
                             .font(FontId::new(10.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(6.0);
                     self.render_preset_selector(ui, false);
@@ -5547,7 +5805,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(msg)
                                 .font(FontId::new(12.5, FontFamily::Proportional))
-                                .color(GRAPHITE_BODY),
+                                .color(pal.ink_body),
                         );
                     }
                 });
@@ -5557,8 +5815,8 @@ impl SenkronApp {
 
         // 2. Android navigation bar card
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5567,7 +5825,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("ANDROİD GEZİNME", "ANDROID NAVIGATION"))
                             .font(FontId::new(11.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
@@ -5580,10 +5838,10 @@ impl SenkronApp {
                             let nav_btn = egui::Button::new(
                                 RichText::new(label)
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(nav_btn).clicked() {
@@ -5598,8 +5856,8 @@ impl SenkronApp {
 
         // 2b. Volume & Power control card
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5608,7 +5866,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("SES & GÜÇ", "VOLUME & POWER"))
                             .font(FontId::new(11.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(10.0);
                     ui.horizontal_wrapped(|ui| {
@@ -5625,17 +5883,17 @@ impl SenkronApp {
                                 RichText::new(label)
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
                                     .color(if is_power {
-                                        CRIMSON_DELETE
+                                        pal.crimson
                                     } else {
-                                        CHARCOAL_INK
+                                        pal.ink_primary
                                     }),
                             )
                             .fill(if is_power {
-                                CRIMSON_WASH
+                                pal.crimson_wash
                             } else {
-                                RECESSED_STONE
+                                pal.surface_recessed
                             })
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(btn).clicked() {
@@ -5651,17 +5909,17 @@ impl SenkronApp {
                             })
                             .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
                             .color(if self.pc_dimmed {
-                                PURE_PAPER
+                                pal.on_accent
                             } else {
-                                CHARCOAL_INK
+                                pal.ink_primary
                             }),
                         )
                         .fill(if self.pc_dimmed {
-                            BURNT_TERRACOTTA
+                            pal.terracotta
                         } else {
-                            RECESSED_STONE
+                            pal.surface_recessed
                         })
-                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(pc_dim_btn).clicked() {
@@ -5675,8 +5933,8 @@ impl SenkronApp {
 
         // 3. Remote keyboard input card
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(18.0))
             .show(ui, |ui| {
@@ -5685,7 +5943,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("TELEFONA METİN GÖNDER", "SEND TEXT TO PHONE"))
                             .font(FontId::new(11.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(10.0);
                     let edit = egui::TextEdit::singleline(&mut self.media_text_input)
@@ -5704,9 +5962,9 @@ impl SenkronApp {
                         let send_btn = egui::Button::new(
                             RichText::new(tr("Gönder", "Send"))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(PURE_PAPER),
+                                .color(pal.on_accent),
                         )
-                        .fill(BURNT_TERRACOTTA)
+                        .fill(pal.terracotta)
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if (ui.add(send_btn).clicked() || enter_pressed)
@@ -5729,9 +5987,9 @@ impl SenkronApp {
                         let ret_btn = egui::Button::new(
                             RichText::new("Enter")
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(ret_btn).clicked() {
@@ -5751,9 +6009,9 @@ impl SenkronApp {
                         let bs_btn = egui::Button::new(
                             RichText::new(tr("Sil", "Backspace"))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(bs_btn).clicked() {
@@ -5775,10 +6033,11 @@ impl SenkronApp {
     }
 
     fn render_media_share_pc(&mut self, ui: &mut egui::Ui, avail_w: f32) {
+        let pal = self.palette();
         let inner_w = (avail_w - 48.0).max(200.0);
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(24.0))
             .show(ui, |ui| {
@@ -5789,15 +6048,15 @@ impl SenkronApp {
                             status_pill(
                                 ui,
                                 tr("PC Yayını Aktif", "PC Stream Active"),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD_WASH,
+                                pal.emerald,
+                                pal.emerald_wash,
                             );
                         } else {
                             status_pill(
                                 ui,
                                 tr("Paylaşıma Hazır", "Ready to Share"),
-                                MUTED_STEEL,
-                                RECESSED_STONE,
+                                pal.ink_muted,
+                                pal.surface_recessed,
                             );
                         }
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
@@ -5805,8 +6064,8 @@ impl SenkronApp {
                                 status_pill(
                                     ui,
                                     "640p · 5–8 FPS · Bluetooth",
-                                    SLATE_INK,
-                                    SLATE_WASH,
+                                    pal.slate_ink,
+                                    pal.slate_wash,
                                 );
                             } else {
                                 let p = self.quality_preset;
@@ -5823,14 +6082,14 @@ impl SenkronApp {
                                     ui,
                                     &codec_badge,
                                     if self.active_screen_codec.starts_with("H.264") {
-                                        SYNC_EMERALD
+                                        pal.emerald
                                     } else {
-                                        SEARCHING_AMBER
+                                        pal.amber
                                     },
                                     if self.active_screen_codec.starts_with("H.264") {
-                                        SYNC_EMERALD_WASH
+                                        pal.emerald_wash
                                     } else {
-                                        SEARCHING_AMBER_WASH
+                                        pal.amber_wash
                                     },
                                 );
                                 ui.add_space(8.0);
@@ -5841,7 +6100,7 @@ impl SenkronApp {
                                         p.bitrate_kbps()
                                     ))
                                     .font(FontId::new(12.0, FontFamily::Monospace))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                                 );
                             }
                         });
@@ -5853,7 +6112,7 @@ impl SenkronApp {
                             "Mirror PC Screen to Phone",
                         ))
                             .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.add_space(6.0);
                     ui.label(
@@ -5862,13 +6121,13 @@ impl SenkronApp {
                             "Your paired phone can view your live desktop and control your PC with touch, right-click, drag, and keyboard input.",
                         ))
                         .font(FontId::new(14.0, FontFamily::Proportional))
-                        .color(GRAPHITE_BODY),
+                        .color(pal.ink_body),
                     );
                     ui.add_space(14.0);
                     ui.label(
                         RichText::new(tr("ÇÖZÜNÜRLÜK", "RESOLUTION"))
                             .font(FontId::new(11.0, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(6.0);
                     self.render_preset_selector(ui, false);
@@ -5886,14 +6145,14 @@ impl SenkronApp {
                             let btn = egui::Button::new(
                                 RichText::new(share_lbl)
                                     .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.on_accent),
                             )
                             .fill(if !connected {
-                                MUTED_STEEL
+                                pal.ink_muted
                             } else if bt_only {
-                                SLATE_INK
+                                pal.slate_ink
                             } else {
-                                BURNT_TERRACOTTA
+                                pal.terracotta
                             })
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 40.0));
@@ -5928,9 +6187,9 @@ impl SenkronApp {
                             let stop_btn = egui::Button::new(
                                 RichText::new(tr("Paylaşımı Durdur", "Stop Sharing"))
                                     .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CRIMSON_DELETE),
+                                    .color(pal.crimson),
                             )
-                            .fill(CRIMSON_WASH)
+                            .fill(pal.crimson_wash)
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 40.0));
                             if ui.add(stop_btn).clicked() {
@@ -5949,17 +6208,17 @@ impl SenkronApp {
                             })
                             .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
                             .color(if self.pc_dimmed {
-                                PURE_PAPER
+                                pal.on_accent
                             } else {
-                                CHARCOAL_INK
+                                pal.ink_primary
                             }),
                         )
                         .fill(if self.pc_dimmed {
-                            BURNT_TERRACOTTA
+                            pal.terracotta
                         } else {
-                            RECESSED_STONE
+                            pal.surface_recessed
                         })
-                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 40.0));
                         if ui.add(dim_btn).clicked() {
@@ -5974,7 +6233,7 @@ impl SenkronApp {
                                 "Connect a phone first (USB, Wi-Fi, Remote P2P, or Bluetooth)",
                             ))
                                 .font(FontId::new(12.0, FontFamily::Proportional))
-                                .color(SEARCHING_AMBER),
+                                .color(pal.amber),
                         );
                     }
                     if let Some(ref msg) = self.screen_status_msg {
@@ -5982,7 +6241,7 @@ impl SenkronApp {
                         ui.label(
                             RichText::new(msg)
                                 .font(FontId::new(12.5, FontFamily::Monospace))
-                                .color(GRAPHITE_BODY),
+                                .color(pal.ink_body),
                         );
                     }
                 });
@@ -5990,6 +6249,7 @@ impl SenkronApp {
     }
 
     fn render_media_second_display(&mut self, ui: &mut egui::Ui, avail_w: f32) {
+        let pal = self.palette();
         if self.monitors.is_empty() && self.windows.is_empty() {
             self.refresh_display_targets();
         }
@@ -6041,8 +6301,8 @@ impl SenkronApp {
 
         // 1. Üst Hero Çubuğu (Pure Paper, tek durum + Wi-Fi adaptif rozet + codec/FPS + tek CTA)
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -6054,22 +6314,22 @@ impl SenkronApp {
                             status_pill(
                                 ui,
                                 tr("2. Ekran Yayında", "2nd Display Live"),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD_WASH,
+                                pal.emerald,
+                                pal.emerald_wash,
                             );
                         } else if has_second_monitor {
                             status_pill(
                                 ui,
                                 tr("2. Ekran Hazır", "2nd Display Ready"),
-                                SYNC_EMERALD,
-                                SYNC_EMERALD_WASH,
+                                pal.emerald,
+                                pal.emerald_wash,
                             );
                         } else {
                             status_pill(
                                 ui,
                                 tr("Pencere Modu Hazır", "Window Mode Ready"),
-                                SEARCHING_AMBER,
-                                SEARCHING_AMBER_WASH,
+                                pal.amber,
+                                pal.amber_wash,
                             );
                         }
 
@@ -6078,8 +6338,8 @@ impl SenkronApp {
                                 status_pill(
                                     ui,
                                     tr("Wi-Fi / USB Gerekli", "Wi-Fi / USB Required"),
-                                    SLATE_INK,
-                                    SLATE_WASH,
+                                    pal.slate_ink,
+                                    pal.slate_wash,
                                 );
                             } else {
                                 let p = self.quality_preset;
@@ -6108,14 +6368,14 @@ impl SenkronApp {
                                     ui,
                                     &codec_badge,
                                     if self.active_screen_codec.starts_with("H.264") {
-                                        SYNC_EMERALD
+                                        pal.emerald
                                     } else {
-                                        SEARCHING_AMBER
+                                        pal.amber
                                     },
                                     if self.active_screen_codec.starts_with("H.264") {
-                                        SYNC_EMERALD_WASH
+                                        pal.emerald_wash
                                     } else {
-                                        SEARCHING_AMBER_WASH
+                                        pal.amber_wash
                                     },
                                 );
                             }
@@ -6130,13 +6390,13 @@ impl SenkronApp {
                             ui.label(
                                 RichText::new(tr("2. Ekran Modu", "2nd Display Mode"))
                                     .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             );
                             ui.add_space(3.0);
                             ui.label(
                                 RichText::new(&active_source_summary)
                                     .font(FontId::new(13.5, FontFamily::Proportional))
-                                    .color(GRAPHITE_BODY),
+                                    .color(pal.ink_body),
                             );
                         });
 
@@ -6149,17 +6409,17 @@ impl SenkronApp {
                                             13.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(if bt_only { MUTED_STEEL } else { PURE_PAPER }),
+                                        .color(if bt_only { pal.ink_muted } else { pal.on_accent }),
                                 )
                                 .fill(if bt_only {
-                                    RECESSED_STONE
+                                    pal.surface_recessed
                                 } else if connected {
-                                    BURNT_TERRACOTTA
+                                    pal.terracotta
                                 } else {
-                                    MUTED_STEEL
+                                    pal.ink_muted
                                 })
                                 .stroke(if bt_only {
-                                    Stroke::new(1.0_f32, WHISPER_BORDER)
+                                    Stroke::new(1.0_f32, pal.border_whisper)
                                 } else {
                                     Stroke::NONE
                                 })
@@ -6175,9 +6435,9 @@ impl SenkronApp {
                                             13.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(CRIMSON_DELETE),
+                                        .color(pal.crimson),
                                 )
-                                .fill(CRIMSON_WASH)
+                                .fill(pal.crimson_wash)
                                 .rounding(Rounding::same(10.0))
                                 .min_size(Vec2::new(152.0, 40.0));
                                 if ui.add(stop_btn).clicked() {
@@ -6197,7 +6457,7 @@ impl SenkronApp {
                                 "Automatically enabled when connected via Home Wi-Fi or USB.",
                             ))
                                 .font(FontId::new(12.0, FontFamily::Proportional))
-                                .color(SLATE_INK),
+                                .color(pal.slate_ink),
                         );
                     } else if !connected && !self.second_display_active {
                         ui.add_space(6.0);
@@ -6207,7 +6467,7 @@ impl SenkronApp {
                                 "Connect a phone first (USB, Wi-Fi, Remote P2P, or Bluetooth)",
                             ))
                                 .font(FontId::new(12.0, FontFamily::Proportional))
-                                .color(SEARCHING_AMBER),
+                                .color(pal.amber),
                         );
                     }
                 });
@@ -6217,8 +6477,8 @@ impl SenkronApp {
 
         // 2. Tekli Kaynak Sekmesi + Görsel Kart Izgarası
         Frame::none()
-            .fill(PURE_PAPER)
-            .stroke(Stroke::new(1.2_f32, WHISPER_BORDER))
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.2_f32, pal.border_whisper))
             .rounding(Rounding::same(16.0))
             .inner_margin(Margin::same(20.0))
             .show(ui, |ui| {
@@ -6228,7 +6488,7 @@ impl SenkronApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing = Vec2::new(10.0, 8.0);
                         Frame::none()
-                            .fill(RECESSED_STONE)
+                            .fill(pal.surface_recessed)
                             .rounding(Rounding::same(10.0))
                             .inner_margin(Margin::same(4.0))
                             .show(ui, |ui| {
@@ -6244,13 +6504,13 @@ impl SenkronApp {
                                                 FontFamily::Name("ui_semibold".into()),
                                             ))
                                             .color(if !self.second_display_use_window {
-                                                PURE_PAPER
+                                                pal.chip_active_fg
                                             } else {
-                                                GRAPHITE_BODY
+                                                pal.ink_body
                                             }),
                                     )
                                     .fill(if !self.second_display_use_window {
-                                        CHARCOAL_INK
+                                        pal.chip_active_bg
                                     } else {
                                         Color32::TRANSPARENT
                                     })
@@ -6270,13 +6530,13 @@ impl SenkronApp {
                                                 FontFamily::Name("ui_semibold".into()),
                                             ))
                                             .color(if self.second_display_use_window {
-                                                PURE_PAPER
+                                                pal.chip_active_fg
                                             } else {
-                                                GRAPHITE_BODY
+                                                pal.ink_body
                                             }),
                                     )
                                     .fill(if self.second_display_use_window {
-                                        CHARCOAL_INK
+                                        pal.chip_active_bg
                                     } else {
                                         Color32::TRANSPARENT
                                     })
@@ -6312,16 +6572,16 @@ impl SenkronApp {
                                         self.selected_monitor_id.as_deref() == Some(mon.id.as_str());
                                     let card_resp = Frame::none()
                                         .fill(if selected {
-                                            TERRACOTTA_WASH
+                                            pal.terracotta_wash
                                         } else {
-                                            MUTED_CARD
+                                            pal.surface_muted
                                         })
                                         .stroke(Stroke::new(
                                             if selected { 1.5 } else { 1.0_f32 },
                                             if selected {
-                                                BURNT_TERRACOTTA
+                                                pal.terracotta
                                             } else {
-                                                WHISPER_BORDER
+                                                pal.border_whisper
                                             },
                                         ))
                                         .rounding(Rounding::same(12.0))
@@ -6338,7 +6598,7 @@ impl SenkronApp {
                                                                     "ui_semibold".into(),
                                                                 ),
                                                             ))
-                                                            .color(CHARCOAL_INK),
+                                                            .color(pal.ink_primary),
                                                     );
                                                     ui.with_layout(
                                                         egui::Layout::right_to_left(Align::Center),
@@ -6351,14 +6611,14 @@ impl SenkronApp {
                                                                     tr("Uzatılmış", "Extended")
                                                                 },
                                                                 if mon.is_primary {
-                                                                    MUTED_STEEL
+                                                                    pal.ink_muted
                                                                 } else {
-                                                                    SYNC_EMERALD
+                                                                    pal.emerald
                                                                 },
                                                                 if mon.is_primary {
-                                                                    RECESSED_STONE
+                                                                    pal.surface_recessed
                                                                 } else {
-                                                                    SYNC_EMERALD_WASH
+                                                                    pal.emerald_wash
                                                                 },
                                                             );
                                                         },
@@ -6371,7 +6631,7 @@ impl SenkronApp {
                                                         mon.rect.width, mon.rect.height
                                                     ))
                                                     .font(FontId::new(12.0, FontFamily::Monospace))
-                                                    .color(GRAPHITE_BODY),
+                                                    .color(pal.ink_body),
                                                 );
                                             });
                                         })
@@ -6406,7 +6666,7 @@ impl SenkronApp {
                         }
                         if !has_second_monitor {
                             Frame::none()
-                                .fill(RECESSED_STONE)
+                                .fill(pal.surface_recessed)
                                 .rounding(Rounding::same(10.0))
                                 .inner_margin(Margin::same(12.0))
                                 .show(ui, |ui| {
@@ -6417,7 +6677,7 @@ impl SenkronApp {
                                             "Only one display is currently active (PC Screen Only). Clicking 'Start 2nd Display' automatically switches Windows to Extend mode, and stopping the stream restores PC Screen Only.",
                                         ))
                                         .font(FontId::new(12.5, FontFamily::Proportional))
-                                        .color(GRAPHITE_BODY),
+                                        .color(pal.ink_body),
                                     );
                                 });
                         }
@@ -6430,7 +6690,7 @@ impl SenkronApp {
                                     "Capturable Windows (Without Stealing Focus)",
                                 ))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(GRAPHITE_BODY),
+                                    .color(pal.ink_body),
                             );
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 let picker_btn = egui::Button::new(
@@ -6439,9 +6699,9 @@ impl SenkronApp {
                                             12.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(PURE_PAPER),
+                                        .color(pal.chip_active_fg),
                                 )
-                                .fill(CHARCOAL_INK)
+                                .fill(pal.chip_active_bg)
                                 .rounding(Rounding::same(8.0))
                                 .min_size(Vec2::new(0.0, 32.0));
                                 if ui.add(picker_btn).clicked() {
@@ -6454,9 +6714,9 @@ impl SenkronApp {
                                             12.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(CHARCOAL_INK),
+                                        .color(pal.ink_primary),
                                 )
-                                .fill(RECESSED_STONE)
+                                .fill(pal.surface_recessed)
                                 .rounding(Rounding::same(8.0))
                                 .min_size(Vec2::new(0.0, 32.0));
                                 if ui.add(ref_btn).clicked() {
@@ -6473,7 +6733,7 @@ impl SenkronApp {
                                     "No capturable open windows found. Click Refresh List.",
                                 ))
                                 .font(FontId::new(13.0, FontFamily::Proportional))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                             );
                         } else {
                             let gap = 12.0;
@@ -6501,16 +6761,16 @@ impl SenkronApp {
                                                     self.selected_window_hwnd == Some(win.hwnd);
                                                 let card_resp = Frame::none()
                                                     .fill(if selected {
-                                                        TERRACOTTA_WASH
+                                                        pal.terracotta_wash
                                                     } else {
-                                                        MUTED_CARD
+                                                        pal.surface_muted
                                                     })
                                                     .stroke(Stroke::new(
                                                         if selected { 1.5 } else { 1.0_f32 },
                                                         if selected {
-                                                            BURNT_TERRACOTTA
+                                                            pal.terracotta
                                                         } else {
-                                                            WHISPER_BORDER
+                                                            pal.border_whisper
                                                         },
                                                     ))
                                                     .rounding(Rounding::same(12.0))
@@ -6528,7 +6788,7 @@ impl SenkronApp {
                                                                         "ui_semibold".into(),
                                                                     ),
                                                                 ))
-                                                                .color(CHARCOAL_INK),
+                                                                .color(pal.ink_primary),
                                                             );
                                                             ui.add_space(4.0);
                                                             ui.horizontal(|ui| {
@@ -6542,15 +6802,15 @@ impl SenkronApp {
                                                                         11.5,
                                                                         FontFamily::Monospace,
                                                                     ))
-                                                                    .color(MUTED_STEEL),
+                                                                    .color(pal.ink_muted),
                                                                 );
                                                                 if win.is_minimized {
                                                                     ui.add_space(6.0);
                                                                     status_pill(
                                                                         ui,
                                                                         tr("Simge", "Min"),
-                                                                        SEARCHING_AMBER,
-                                                                        SEARCHING_AMBER_WASH,
+                                                                        pal.amber,
+                                                                        pal.amber_wash,
                                                                     );
                                                                 }
                                                             });
@@ -6587,14 +6847,14 @@ impl SenkronApp {
                 tr("> Gelişmiş & Sürücü", "> Advanced & Driver")
             })
             .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-            .color(CHARCOAL_INK),
+            .color(pal.ink_primary),
         )
         .fill(if self.settings_tools_open {
-            RECESSED_STONE
+            pal.surface_recessed
         } else {
-            MUTED_CARD
+            pal.surface_muted
         })
-        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
         .rounding(Rounding::same(12.0))
         .min_size(Vec2::new(inner_w, 38.0));
         if ui.add(adv_btn).clicked() {
@@ -6604,8 +6864,8 @@ impl SenkronApp {
         if self.settings_tools_open {
             ui.add_space(8.0);
             Frame::none()
-                .fill(PURE_PAPER)
-                .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                .fill(pal.surface_elevated)
+                .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                 .rounding(Rounding::same(12.0))
                 .inner_margin(Margin::same(16.0))
                 .show(ui, |ui| {
@@ -6620,9 +6880,9 @@ impl SenkronApp {
                                     "Install Virtual Display (MttVDD)",
                                 ))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.chip_active_fg),
                             )
-                            .fill(CHARCOAL_INK)
+                            .fill(pal.chip_active_bg)
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(install_btn).clicked() {
@@ -6650,17 +6910,17 @@ impl SenkronApp {
                                 })
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
                                 .color(if already_extended {
-                                    SYNC_EMERALD
+                                    pal.emerald
                                 } else {
-                                    CHARCOAL_INK
+                                    pal.ink_primary
                                 }),
                             )
                             .fill(if already_extended {
-                                SYNC_EMERALD_WASH
+                                pal.emerald_wash
                             } else {
-                                RECESSED_STONE
+                                pal.surface_recessed
                             })
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(extend_btn).clicked() {
@@ -6675,10 +6935,10 @@ impl SenkronApp {
                                     "Windows Display Settings",
                                 ))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(disp_btn).clicked() {
@@ -6688,10 +6948,10 @@ impl SenkronApp {
                             let ref_btn = egui::Button::new(
                                 RichText::new(tr("Monitörleri Yenile", "Refresh Monitors"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
-                            .fill(RECESSED_STONE)
-                            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                            .fill(pal.surface_recessed)
+                            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                             .rounding(Rounding::same(8.0))
                             .min_size(Vec2::new(0.0, 34.0));
                             if ui.add(ref_btn).clicked() {
@@ -6725,7 +6985,7 @@ impl SenkronApp {
                                 ui.label(
                                     RichText::new(res_lbl)
                                         .font(FontId::new(12.0, FontFamily::Monospace))
-                                        .color(GRAPHITE_BODY),
+                                        .color(pal.ink_body),
                                 );
                                 for (rw, rh) in [(1920u32, 1080u32), (1600, 900), (1280, 720)] {
                                     let is_cur = sel_mon.rect.width as u32 == rw
@@ -6736,10 +6996,10 @@ impl SenkronApp {
                                                 12.0,
                                                 FontFamily::Name("ui_semibold".into()),
                                             ))
-                                            .color(if is_cur { PURE_PAPER } else { CHARCOAL_INK }),
+                                            .color(if is_cur { pal.on_accent } else { pal.ink_primary }),
                                     )
-                                    .fill(if is_cur { SYNC_EMERALD } else { RECESSED_STONE })
-                                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                                    .fill(if is_cur { pal.emerald } else { pal.surface_recessed })
+                                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                                     .rounding(Rounding::same(8.0))
                                     .min_size(Vec2::new(0.0, 30.0));
                                     if ui.add(rbtn).clicked() {
@@ -6785,7 +7045,7 @@ impl SenkronApp {
                                     "Focus, Click & Return (Opera/Chrome)",
                                 ))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             )
                             .changed()
                         {
@@ -6803,7 +7063,7 @@ impl SenkronApp {
                                     "Remove Screen Edge Snapping (Smooth Window Dragging)",
                                 ))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                             )
                             .changed()
                             && set_smooth_edge_auto_enabled(smooth_edge_cb)
@@ -6833,7 +7093,7 @@ impl SenkronApp {
                                 "When displays are extended, Windows edge snapping is automatically disabled on launch and while 2nd Display (Extend) is active; it is restored when turned off or when the app closes. If window sizes jump, match both displays' scaling (100%).",
                             ))
                             .font(FontId::new(11.5, FontFamily::Proportional))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                         );
 
                         ui.add_space(14.0);
@@ -6844,6 +7104,7 @@ impl SenkronApp {
     }
 
     fn render_system_service_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
         if self.last_service_check.elapsed() >= Duration::from_secs(2) {
             self.service_status = query_service_status_safe();
             self.last_service_check = Instant::now();
@@ -6851,24 +7112,24 @@ impl SenkronApp {
         let st = self.service_status;
         let (pill_fg, pill_bg, badge_txt) = match st {
             ServiceInstallStatus::Running => (
-                SYNC_EMERALD,
-                SYNC_EMERALD_WASH,
+                pal.emerald,
+                pal.emerald_wash,
                 tr("Kurulu ve Çalışıyor", "Installed & Running"),
             ),
             ServiceInstallStatus::Stopped => (
-                SEARCHING_AMBER,
-                SEARCHING_AMBER_WASH,
+                pal.amber,
+                pal.amber_wash,
                 tr("Kurulu (Durduruldu)", "Installed (Stopped)"),
             ),
             ServiceInstallStatus::NotInstalled => (
-                MUTED_STEEL,
-                RECESSED_STONE,
+                pal.ink_muted,
+                pal.surface_recessed,
                 tr("Kurulu Değil", "Not Installed"),
             ),
         };
         Frame::none()
-            .fill(MUTED_CARD)
-            .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+            .fill(pal.surface_muted)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
             .rounding(Rounding::same(14.0))
             .inner_margin(Margin::same(16.0))
             .show(ui, |ui| {
@@ -6882,7 +7143,7 @@ impl SenkronApp {
                                 "System Service (UAC & Lock Screen)",
                             ))
                                 .font(FontId::new(14.0, FontFamily::Name("display_bold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         );
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             status_pill(ui, badge_txt, pill_fg, pill_bg);
@@ -6895,7 +7156,7 @@ impl SenkronApp {
                             "Keeps control active on UAC prompts and the Windows lock screen",
                         ))
                         .font(FontId::new(12.0, FontFamily::Proportional))
-                        .color(MUTED_STEEL),
+                        .color(pal.ink_muted),
                     );
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
@@ -6904,9 +7165,9 @@ impl SenkronApp {
                             let install_btn = egui::Button::new(
                                 RichText::new(tr("Servisi Kur", "Install Service"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(PURE_PAPER),
+                                    .color(pal.on_accent),
                             )
-                            .fill(BURNT_TERRACOTTA)
+                            .fill(pal.terracotta)
                             .stroke(Stroke::NONE)
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
@@ -6936,12 +7197,12 @@ impl SenkronApp {
                             let uninstall_btn = egui::Button::new(
                                 RichText::new(tr("Servisi Kaldır", "Uninstall Service"))
                                     .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(CRIMSON_DELETE),
+                                    .color(pal.crimson),
                             )
-                            .fill(CRIMSON_WASH)
+                            .fill(pal.crimson_wash)
                             .stroke(Stroke::new(
                                 1.0_f32,
-                                Color32::from_rgba_unmultiplied(0xB9, 0x1C, 0x1C, 77),
+                                pal.crimson_border,
                             ))
                             .rounding(Rounding::same(10.0))
                             .min_size(Vec2::new(0.0, 34.0));
@@ -6970,10 +7231,10 @@ impl SenkronApp {
                         let refresh_btn = egui::Button::new(
                             RichText::new(tr("Durumu Yenile", "Refresh Status"))
                                 .font(FontId::new(12.0, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
-                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                        .fill(pal.surface_recessed)
+                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 34.0));
                         if ui.add(refresh_btn).clicked() {
@@ -6986,6 +7247,7 @@ impl SenkronApp {
     }
 
     fn render_window_picker_modal(&mut self, ctx: &egui::Context) {
+        let pal = self.palette();
         if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.window_picker_open = false;
             return;
@@ -6998,7 +7260,7 @@ impl SenkronApp {
                 ui.painter().rect_filled(
                     screen,
                     Rounding::ZERO,
-                    Color32::from_rgba_unmultiplied(24, 24, 27, 148),
+                    pal.window_picker_backdrop,
                 );
             });
 
@@ -7013,8 +7275,8 @@ impl SenkronApp {
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .frame(
                 Frame::none()
-                    .fill(WARM_PAPER)
-                    .stroke(Stroke::new(1.5_f32, WHISPER_BORDER))
+                    .fill(pal.canvas_bg)
+                    .stroke(Stroke::new(1.5_f32, pal.border_whisper))
                     .rounding(Rounding::same(16.0))
                     .inner_margin(Margin::same(22.0)),
             )
@@ -7023,16 +7285,16 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("Win+Tab Pencere Seç", "Win+Tab Window Picker"))
                             .font(FontId::new(18.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                         let close_btn = egui::Button::new(
                             RichText::new(tr("× Kapat", "× Close"))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
-                        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                        .fill(pal.surface_recessed)
+                        .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 32.0));
                         if ui.add(close_btn).clicked() {
@@ -7042,9 +7304,9 @@ impl SenkronApp {
                         let ref_btn = egui::Button::new(
                             RichText::new(tr("Yenile", "Refresh"))
                                 .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                                .color(PURE_PAPER),
+                                .color(pal.on_accent),
                         )
-                        .fill(BURNT_TERRACOTTA)
+                        .fill(pal.terracotta)
                         .rounding(Rounding::same(8.0))
                         .min_size(Vec2::new(0.0, 32.0));
                         if ui.add(ref_btn).clicked() {
@@ -7060,7 +7322,7 @@ impl SenkronApp {
                         "Clicking a window card immediately starts streaming that app to 2nd Display (stays live even in the background).",
                     ))
                     .font(FontId::new(12.5, FontFamily::Proportional))
-                    .color(GRAPHITE_BODY),
+                    .color(pal.ink_body),
                 );
                 ui.add_space(12.0);
 
@@ -7072,7 +7334,7 @@ impl SenkronApp {
                                 "Capturing window previews...",
                             ))
                                 .font(FontId::new(14.0, FontFamily::Proportional))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                     });
                     return;
@@ -7086,7 +7348,7 @@ impl SenkronApp {
                                 "No capturable open windows found.",
                             ))
                                 .font(FontId::new(14.0, FontFamily::Proportional))
-                                .color(MUTED_STEEL),
+                                .color(pal.ink_muted),
                         );
                     });
                     return;
@@ -7107,12 +7369,12 @@ impl SenkronApp {
                                 for (win, tex) in row_chunk {
                                     let is_selected = self.selected_window_hwnd == Some(win.hwnd);
                                     let border_col = if is_selected {
-                                        BURNT_TERRACOTTA
+                                        pal.terracotta
                                     } else {
-                                        WHISPER_BORDER
+                                        pal.border_whisper
                                     };
                                     let card_resp = Frame::none()
-                                        .fill(PURE_PAPER)
+                                        .fill(pal.surface_elevated)
                                         .stroke(Stroke::new(
                                             if is_selected { 2.0 } else { 1.0_f32 },
                                             border_col,
@@ -7137,7 +7399,7 @@ impl SenkronApp {
                                                     dw = dh * aspect;
                                                 }
                                                 Frame::none()
-                                                    .fill(CHARCOAL_INK)
+                                                    .fill(pal.stage_dark)
                                                     .rounding(Rounding::same(10.0))
                                                     .inner_margin(Margin::same(4.0))
                                                     .show(ui, |ui| {
@@ -7156,7 +7418,7 @@ impl SenkronApp {
                                                             13.0,
                                                             FontFamily::Name("ui_semibold".into()),
                                                         ))
-                                                        .color(CHARCOAL_INK),
+                                                        .color(pal.ink_primary),
                                                 );
                                                 ui.add_space(2.0);
                                                 ui.horizontal(|ui| {
@@ -7169,15 +7431,15 @@ impl SenkronApp {
                                                             11.0,
                                                             FontFamily::Monospace,
                                                         ))
-                                                        .color(MUTED_STEEL),
+                                                        .color(pal.ink_muted),
                                                     );
                                                     if win.is_minimized {
                                                         ui.add_space(6.0);
                                                         status_pill(
                                                             ui,
                                                             tr("Simge Durumunda", "Minimized"),
-                                                            SEARCHING_AMBER,
-                                                            SEARCHING_AMBER_WASH,
+                                                            pal.amber,
+                                                            pal.amber_wash,
                                                         );
                                                     }
                                                 });
@@ -7190,7 +7452,7 @@ impl SenkronApp {
                                         ui.painter().rect_stroke(
                                             card_resp.rect,
                                             Rounding::same(16.0),
-                                            Stroke::new(2.0_f32, BURNT_TERRACOTTA),
+                                            Stroke::new(2.0_f32, pal.terracotta),
                                         );
                                     }
                                     if card_resp.clicked() {
@@ -7215,6 +7477,7 @@ impl SenkronApp {
     }
 
     fn render_connect_modal(&mut self, ctx: &egui::Context) {
+        let pal = self.palette();
         let screen = ctx.screen_rect();
         egui::Area::new(egui::Id::new("connect_backdrop"))
             .fixed_pos(screen.min)
@@ -7223,7 +7486,7 @@ impl SenkronApp {
                 ui.painter().rect_filled(
                     screen,
                     Rounding::ZERO,
-                    Color32::from_rgba_unmultiplied(24, 24, 27, 92),
+                    pal.modal_backdrop,
                 );
             });
 
@@ -7235,8 +7498,8 @@ impl SenkronApp {
             .fixed_size(Vec2::new(400.0, 0.0))
             .frame(
                 Frame::none()
-                    .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_elevated)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(20.0))
                     .inner_margin(Margin::same(24.0)),
             )
@@ -7244,7 +7507,7 @@ impl SenkronApp {
                 ui.label(
                     RichText::new(tr("IP ile Bağlan", "Connect via IP"))
                         .font(FontId::new(18.0, FontFamily::Name("display_bold".into())))
-                        .color(CHARCOAL_INK),
+                        .color(pal.ink_primary),
                 );
                 ui.add_space(6.0);
                 ui.label(
@@ -7253,7 +7516,7 @@ impl SenkronApp {
                         "Enter the IP address of a device on the same Wi-Fi network (e.g. 192.168.1.45):",
                     ))
                     .font(FontId::new(13.0, FontFamily::Proportional))
-                    .color(GRAPHITE_BODY),
+                    .color(pal.ink_body),
                 );
                 ui.add_space(12.0);
                 let pending_disc: Vec<_> = self
@@ -7266,7 +7529,7 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("AĞDA BULUNAN CİHAZLAR", "DISCOVERED DEVICES"))
                             .font(FontId::new(10.5, FontFamily::Monospace))
-                            .color(MUTED_STEEL),
+                            .color(pal.ink_muted),
                     );
                     ui.add_space(6.0);
                     for d in pending_disc {
@@ -7274,7 +7537,7 @@ impl SenkronApp {
                             ui.label(
                                 RichText::new(format!("{} ({}:{})", d.device_name, d.ip, d.ws_port))
                                     .font(FontId::new(12.0, FontFamily::Monospace))
-                                    .color(GRAPHITE_BODY),
+                                    .color(pal.ink_body),
                             );
                             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                                 let qbtn = egui::Button::new(
@@ -7283,9 +7546,9 @@ impl SenkronApp {
                                             11.5,
                                             FontFamily::Name("ui_semibold".into()),
                                         ))
-                                        .color(BURNT_TERRACOTTA),
+                                        .color(pal.terracotta),
                                 )
-                                .fill(TERRACOTTA_WASH)
+                                .fill(pal.terracotta_wash)
                                 .rounding(Rounding::same(8.0));
                                 if ui.add(qbtn).clicked() {
                                     let eng = Arc::clone(&self.engine);
@@ -7311,8 +7574,8 @@ impl SenkronApp {
                     ui.add_space(8.0);
                 }
                 Frame::none()
-                    .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_recessed)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(10.0))
                     .inner_margin(Margin::symmetric(12.0, 8.0))
                     .show(ui, |ui| {
@@ -7330,9 +7593,9 @@ impl SenkronApp {
                         let go_btn = egui::Button::new(
                             RichText::new(tr("Bağlan", "Connect"))
                                 .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                                .color(PURE_PAPER),
+                                .color(pal.on_accent),
                         )
-                        .fill(BURNT_TERRACOTTA)
+                        .fill(pal.terracotta)
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 36.0));
                         if ui.add(go_btn).clicked() {
@@ -7357,9 +7620,9 @@ impl SenkronApp {
                         let cancel_btn = egui::Button::new(
                             RichText::new(tr("İptal", "Cancel"))
                                 .font(FontId::new(13.0, FontFamily::Name("ui_semibold".into())))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                         )
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(10.0))
                         .min_size(Vec2::new(0.0, 36.0));
                         if ui.add(cancel_btn).clicked() {
@@ -7371,6 +7634,7 @@ impl SenkronApp {
     }
 
     fn render_pairing_modal(&mut self, ctx: &egui::Context) {
+        let pal = self.palette();
         let Some(ref modal) = self.pairing_modal else {
             return;
         };
@@ -7382,7 +7646,7 @@ impl SenkronApp {
                 ui.painter().rect_filled(
                     screen,
                     Rounding::ZERO,
-                    Color32::from_rgba_unmultiplied(24, 24, 27, 96),
+                    pal.modal_backdrop,
                 );
             });
 
@@ -7407,8 +7671,8 @@ impl SenkronApp {
             .fixed_size(Vec2::new(440.0, 0.0))
             .frame(
                 Frame::none()
-                    .fill(PURE_PAPER)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_elevated)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(20.0))
                     .inner_margin(Margin::same(28.0)),
             )
@@ -7417,12 +7681,12 @@ impl SenkronApp {
                     ui.label(
                         RichText::new(tr("Bağlantı İsteği", "Connection Request"))
                             .font(FontId::new(20.0, FontFamily::Name("display_bold".into())))
-                            .color(CHARCOAL_INK),
+                            .color(pal.ink_primary),
                     );
                     ui.add_space(10.0);
 
                     Frame::none()
-                        .fill(RECESSED_STONE)
+                        .fill(pal.surface_recessed)
                         .rounding(Rounding::same(10.0))
                         .inner_margin(Margin::symmetric(14.0, 8.0))
                         .show(ui, |ui| {
@@ -7439,7 +7703,7 @@ impl SenkronApp {
                                     modal.device_name, plat, peer_endpoint
                                 ))
                                 .font(FontId::new(12.5, FontFamily::Monospace))
-                                .color(CHARCOAL_INK),
+                                .color(pal.ink_primary),
                             );
                         });
 
@@ -7450,20 +7714,20 @@ impl SenkronApp {
                             "Select the number below on your phone screen to pair with this device:",
                         ))
                         .font(FontId::new(13.5, FontFamily::Proportional))
-                        .color(GRAPHITE_BODY),
+                        .color(pal.ink_body),
                     );
                     ui.add_space(18.0);
 
                     Frame::none()
-                        .fill(TERRACOTTA_WASH)
-                        .stroke(Stroke::new(1.5_f32, BURNT_TERRACOTTA))
+                        .fill(pal.terracotta_wash)
+                        .stroke(Stroke::new(1.5_f32, pal.terracotta))
                         .rounding(Rounding::same(16.0))
                         .inner_margin(Margin::symmetric(44.0, 18.0))
                         .show(ui, |ui| {
                             ui.label(
                                 RichText::new(format!("{:02}", modal.correct_number))
                                     .font(FontId::new(56.0, FontFamily::Name("mono_medium".into())))
-                                    .color(CHARCOAL_INK),
+                                    .color(pal.ink_primary),
                             );
                         });
 
@@ -7474,19 +7738,19 @@ impl SenkronApp {
                         let (bar_rect, _) =
                             ui.allocate_exact_size(Vec2::new(bar_w, 4.0), Sense::hover());
                         ui.painter()
-                            .rect_filled(bar_rect, Rounding::same(2.0), WHISPER_BORDER);
+                            .rect_filled(bar_rect, Rounding::same(2.0), pal.border_whisper);
                         let fill_rect = Rect::from_min_size(
                             bar_rect.min,
                             Vec2::new(bar_rect.width() * frac, bar_rect.height()),
                         );
                         ui.painter()
-                            .rect_filled(fill_rect, Rounding::same(2.0), BURNT_TERRACOTTA);
+                            .rect_filled(fill_rect, Rounding::same(2.0), pal.terracotta);
 
                         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                             ui.label(
                                 RichText::new(format!("{mm:02}:{ss:02} / 03:00"))
                                     .font(FontId::new(12.0, FontFamily::Monospace))
-                                    .color(MUTED_STEEL),
+                                    .color(pal.ink_muted),
                             );
                         });
                     });
@@ -7495,10 +7759,10 @@ impl SenkronApp {
                     let cancel_btn = egui::Button::new(
                         RichText::new(tr("İptal Et", "Cancel"))
                             .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                            .color(CRIMSON_DELETE),
+                            .color(pal.crimson),
                     )
-                    .fill(RECESSED_STONE)
-                    .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+                    .fill(pal.surface_recessed)
+                    .stroke(Stroke::new(1.0_f32, pal.border_whisper))
                     .rounding(Rounding::same(10.0));
                     if ui.add_sized([ui.available_width(), 40.0], cancel_btn).clicked() {
                         let eng = Arc::clone(&self.engine);
@@ -7526,7 +7790,7 @@ fn status_pill(ui: &mut egui::Ui, text: &str, fg: Color32, bg: Color32) {
         });
 }
 
-fn emerald_switch(ui: &mut egui::Ui, on: &mut bool) -> bool {
+fn emerald_switch(ui: &mut egui::Ui, on: &mut bool, p: ThemePalette) -> bool {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(40.0, 22.0), Sense::click());
     let mut changed = false;
     if resp.clicked() {
@@ -7534,9 +7798,9 @@ fn emerald_switch(ui: &mut egui::Ui, on: &mut bool) -> bool {
         changed = true;
     }
     let (track_col, knob_col) = if *on {
-        (SYNC_EMERALD, PURE_PAPER)
+        (p.emerald, p.on_accent)
     } else {
-        (WHISPER_BORDER, MUTED_STEEL)
+        (p.border_whisper, p.ink_muted)
     };
     ui.painter()
         .rect_filled(rect, Rounding::same(11.0), track_col);
@@ -7550,11 +7814,11 @@ fn emerald_switch(ui: &mut egui::Ui, on: &mut bool) -> bool {
     changed
 }
 
-fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
+fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool, p: ThemePalette) -> bool {
     let mut changed = false;
     Frame::none()
-        .fill(RECESSED_STONE)
-        .stroke(Stroke::new(1.0_f32, WHISPER_BORDER))
+        .fill(p.surface_recessed)
+        .stroke(Stroke::new(1.0_f32, p.border_whisper))
         .rounding(Rounding::same(10.0))
         .inner_margin(Margin::symmetric(10.0, 5.0))
         .show(ui, |ui| {
@@ -7562,7 +7826,7 @@ fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
                 ui.label(
                     RichText::new(label)
                         .font(FontId::new(12.5, FontFamily::Name("ui_semibold".into())))
-                        .color(CHARCOAL_INK),
+                        .color(p.ink_primary),
                 );
                 let (rect, resp) = ui.allocate_exact_size(Vec2::new(34.0, 18.0), Sense::click());
                 if resp.clicked() {
@@ -7570,9 +7834,9 @@ fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
                     changed = true;
                 }
                 let track_col = if *on {
-                    BURNT_TERRACOTTA
+                    p.terracotta
                 } else {
-                    FOCUSED_STONE_BORDER
+                    p.border_focused
                 };
                 ui.painter()
                     .rect_filled(rect, Rounding::same(9.0), track_col);
@@ -7582,69 +7846,124 @@ fn toggle_switch(ui: &mut egui::Ui, label: &str, on: &mut bool) -> bool {
                     rect.left() + 9.0
                 };
                 ui.painter()
-                    .circle_filled(Pos2::new(knob_x, rect.center().y), 7.0, PURE_PAPER);
+                    .circle_filled(Pos2::new(knob_x, rect.center().y), 7.0, p.on_accent);
             });
         });
     changed
 }
 
-fn paint_brand_mark(painter: &egui::Painter, rect: Rect) {
-    let s = rect.width() / 108.0;
-    let p = |x: f32, y: f32| Pos2::new(rect.min.x + x * s, rect.min.y + y * s);
-    let r =
-        |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(p(x, y), Vec2::new(w * s, h * s));
+fn paint_theme_toggle_icon(painter: &egui::Painter, center: Pos2, theme: AppTheme, color: Color32) {
+    if theme.is_dark() {
+        // Currently Dark -> show crisp vector Sun (switch to Light)
+        painter.circle_stroke(center, 3.6, Stroke::new(1.5_f32, color));
+        for i in 0..8 {
+            let angle = (i as f32) * std::f32::consts::FRAC_PI_4;
+            let (sin_a, cos_a) = angle.sin_cos();
+            let p1 = Pos2::new(center.x + cos_a * 5.8, center.y + sin_a * 5.8);
+            let p2 = Pos2::new(center.x + cos_a * 7.8, center.y + sin_a * 7.8);
+            painter.line_segment([p1, p2], Stroke::new(1.5_f32, color));
+        }
+    } else {
+        // Currently Light -> show crisp vector Crescent Moon (switch to Dark)
+        let r = 6.6_f32;
+        let mut pts = Vec::with_capacity(28);
+        // Outer arc from -55 deg to +145 deg (CCW in screen coords)
+        let start_outer = -55.0_f32.to_radians();
+        let end_outer = 145.0_f32.to_radians();
+        let outer_steps = 16;
+        for i in 0..=outer_steps {
+            let t = i as f32 / outer_steps as f32;
+            let a = start_outer + (end_outer - start_outer) * t;
+            pts.push(Pos2::new(center.x + a.cos() * r, center.y + a.sin() * r));
+        }
+        // Inner cutout arc (shifted top-right) returning from end_outer back to start_outer
+        let cut_center = Pos2::new(center.x + 2.7, center.y - 2.3);
+        let cut_r = 5.4_f32;
+        let a_end = (pts.last().unwrap().y - cut_center.y)
+            .atan2(pts.last().unwrap().x - cut_center.x);
+        let a_start = (pts.first().unwrap().y - cut_center.y)
+            .atan2(pts.first().unwrap().x - cut_center.x);
+        let mut delta = a_start - a_end;
+        if delta > 0.0 {
+            delta -= std::f32::consts::TAU;
+        }
+        let inner_steps = 12;
+        for i in 1..inner_steps {
+            let t = i as f32 / inner_steps as f32;
+            let a = a_end + delta * t;
+            pts.push(Pos2::new(
+                cut_center.x + a.cos() * cut_r,
+                cut_center.y + a.sin() * cut_r,
+            ));
+        }
+        painter.add(egui::Shape::closed_line(pts, Stroke::new(1.5_f32, color)));
+    }
+}
 
-    painter.rect_filled(
-        r(4.0, 4.0, 100.0, 100.0),
-        Rounding::same((24.0 * s).round()),
-        CHARCOAL_INK,
-    );
+fn paint_brand_mark(painter: &egui::Painter, rect: Rect, p: ThemePalette) {
+    let s = rect.width() / 108.0;
+    let pt = |x: f32, y: f32| Pos2::new(rect.min.x + x * s, rect.min.y + y * s);
+    let r =
+        |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pt(x, y), Vec2::new(w * s, h * s));
+
+    let outer = r(4.0, 4.0, 100.0, 100.0);
+    let outer_rounding = Rounding::same((24.0 * s).round());
+    painter.rect_filled(outer, outer_rounding, Color32::from_rgb(0x18, 0x18, 0x1B));
+    if p.is_dark {
+        painter.rect_stroke(outer, outer_rounding, Stroke::new(1.0_f32, p.border_focused));
+    }
     painter.rect_filled(
         r(26.0, 25.0, 36.0, 44.0),
         Rounding::same((7.0 * s).round()),
-        WARM_PAPER,
+        Color32::from_rgb(0xF7, 0xF6, 0xF2),
     );
     painter.rect_filled(
         r(46.0, 39.0, 36.0, 44.0),
         Rounding::same((7.0 * s).round()),
-        BURNT_TERRACOTTA,
+        Color32::from_rgb(0xC8, 0x5A, 0x32),
     );
     let sw = (4.0 * s).max(1.2);
-    painter.line_segment([p(55.0, 56.0), p(71.0, 56.0)], Stroke::new(sw, PURE_PAPER));
-    painter.line_segment([p(73.0, 68.0), p(57.0, 68.0)], Stroke::new(sw, SAND_FILL));
+    painter.line_segment(
+        [pt(55.0, 56.0), pt(71.0, 56.0)],
+        Stroke::new(sw, Color32::from_rgb(0xFF, 0xFF, 0xFF)),
+    );
+    painter.line_segment(
+        [pt(73.0, 68.0), pt(57.0, 68.0)],
+        Stroke::new(sw, Color32::from_rgb(0xFB, 0xF6, 0xEC)),
+    );
 }
 
-fn paint_empty_notebook_illustration(painter: &egui::Painter, rect: Rect) {
+fn paint_empty_notebook_illustration(painter: &egui::Painter, rect: Rect, p: ThemePalette) {
     let card = Rect::from_min_size(
         Pos2::new(rect.min.x + 12.0, rect.min.y + 8.0),
         Vec2::new(rect.width() - 24.0, rect.height() - 16.0),
     );
-    painter.rect_filled(card, Rounding::same(10.0), PURE_PAPER);
+    painter.rect_filled(card, Rounding::same(10.0), p.surface_elevated);
     painter.rect_stroke(
         card,
         Rounding::same(10.0),
-        Stroke::new(1.5_f32, FOCUSED_STONE_BORDER),
+        Stroke::new(1.5_f32, p.border_focused),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 18.0),
             Pos2::new(card.max.x - 12.0, card.min.y + 18.0),
         ],
-        Stroke::new(2.0_f32, BURNT_TERRACOTTA),
+        Stroke::new(2.0_f32, p.terracotta),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 30.0),
             Pos2::new(card.max.x - 18.0, card.min.y + 30.0),
         ],
-        Stroke::new(2.0_f32, WHISPER_BORDER),
+        Stroke::new(2.0_f32, p.border_whisper),
     );
     painter.line_segment(
         [
             Pos2::new(card.min.x + 12.0, card.min.y + 40.0),
             Pos2::new(card.max.x - 24.0, card.min.y + 40.0),
         ],
-        Stroke::new(2.0_f32, WHISPER_BORDER),
+        Stroke::new(2.0_f32, p.border_whisper),
     );
 }
 

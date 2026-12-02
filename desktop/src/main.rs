@@ -154,6 +154,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let initial_theme = store.theme;
     let clipboard_images_dir = store.clipboard_images_dir.clone();
 
     let rt = tokio::runtime::Builder::new_multi_thread()
@@ -246,6 +247,7 @@ fn main() {
                 rt_handle,
                 ui_rx,
                 clipboard_bridge,
+                initial_theme,
             )))
         }),
     );
