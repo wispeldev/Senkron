@@ -424,7 +424,7 @@ fun MediaScreen(
                                         fontSize = 13.sp,
                                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     ),
-                                    color = if (active) SenkronColors.OnAccentWhite else SenkronColors.GraphiteBody,
+                                    color = if (active) SenkronColors.OnInvertedInk else SenkronColors.GraphiteBody,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -650,7 +650,7 @@ private fun FullscreenPcViewer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(SenkronColors.CharcoalInk),
+            .background(SenkronColors.VideoCanvas),
     ) {
         PcScreenInteractiveCanvas(
             isTrustedLive = isTrustedLive,
@@ -1195,7 +1195,7 @@ private fun PcViewerSection(
                 Surface(
                     color = SenkronColors.SyncEmeraldWash,
                     shape = RoundedCornerShape(9999.dp),
-                    border = BorderStroke(1.dp, Color(0xFFBBE2D0)),
+                    border = BorderStroke(1.dp, SenkronColors.SyncEmeraldBorder),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -1230,7 +1230,7 @@ private fun PcViewerSection(
     }
 
     Surface(
-        color = SenkronColors.CharcoalInk,
+        color = SenkronColors.VideoCanvas,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, SenkronColors.WhisperBorder),
         modifier = Modifier
@@ -1323,7 +1323,7 @@ private fun PcViewerSection(
                 onClick = if (isTrustedLive) onStartPcScreen else onOpenPeerDialog,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = if (isBtLive) SenkronColors.SlateInk else SenkronColors.BurntTerracotta,
-                    contentColor = SenkronColors.OnAccentWhite,
+                    contentColor = if (isBtLive) SenkronColors.OnInvertedInk else SenkronColors.OnAccentWhite,
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -1506,7 +1506,7 @@ private fun PcViewerSection(
                             Text(
                                 text = s(mode.labelTr, mode.labelEn),
                                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
-                                color = if (selected) SenkronColors.OnAccentWhite else SenkronColors.GraphiteBody,
+                                color = if (selected) SenkronColors.OnInvertedInk else SenkronColors.GraphiteBody,
                             )
                         }
                     }
@@ -1757,7 +1757,7 @@ private fun PhoneShareSection(
                 Surface(
                     color = SenkronColors.SyncEmeraldWash,
                     shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, Color(0xFFBBE2D0)),
+                    border = BorderStroke(1.dp, SenkronColors.SyncEmeraldBorder),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
@@ -1817,7 +1817,7 @@ private fun PhoneShareSection(
                     onClick = if (isTrustedLive) onStartShare else onOpenPeerDialog,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (isBtLive) SenkronColors.SlateInk else SenkronColors.BurntTerracotta,
-                        contentColor = SenkronColors.OnAccentWhite,
+                        contentColor = if (isBtLive) SenkronColors.OnInvertedInk else SenkronColors.OnAccentWhite,
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -2122,7 +2122,7 @@ private fun WifiBadgePill(
             bgColor = if (active) SenkronColors.SyncEmeraldWash else SenkronColors.SearchingAmberWash
             fgColor = if (active) SenkronColors.SyncEmerald else SenkronColors.SearchingAmber
             dotColor = fgColor
-            borderColor = if (active) Color(0xFFBBE2D0) else Color(0xFFF3DFA2)
+            borderColor = if (active) SenkronColors.SyncEmeraldBorder else SenkronColors.SearchingAmberBorder
             labelText = wifiLinkInfo.formatBadge(rttMs)
         }
     }
@@ -2251,10 +2251,15 @@ private fun StreamPresetAndDimCard(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             ) {
+                                val activeTextColor = if (preset == ScreenStreamPreset.AUTO) {
+                                    SenkronColors.OnAccentWhite
+                                } else {
+                                    SenkronColors.OnInvertedInk
+                                }
                                 Text(
                                     text = preset.localizedShortLabel(),
                                     style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
-                                    color = if (selected) SenkronColors.OnAccentWhite else SenkronColors.GraphiteBody,
+                                    color = if (selected) activeTextColor else SenkronColors.GraphiteBody,
                                     maxLines = 1,
                                 )
                             }
@@ -2275,7 +2280,7 @@ private fun StreamPresetAndDimCard(
             }
             val dimFg = when {
                 !dimEnabled -> SenkronColors.MutedSteel.copy(alpha = 0.55f)
-                dimActive -> SenkronColors.OnAccentWhite
+                dimActive -> SenkronColors.OnInvertedInk
                 else -> SenkronColors.CharcoalInk
             }
             Surface(

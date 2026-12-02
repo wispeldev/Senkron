@@ -98,7 +98,7 @@ fun PairingApprovalModal(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x6618181B))
+            .background(SenkronColors.ModalScrim)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -261,7 +261,7 @@ fun PairingApprovalModal(
                                 }
                             },
                             enabled = !challenge.submitting,
-                            color = if (isChosen) SenkronColors.TerracottaWash else Color(0xFFFAF9F6),
+                            color = if (isChosen) SenkronColors.TerracottaWash else SenkronColors.SubtlePaperSurface,
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(
                                 width = if (isChosen) 2.dp else 1.5.dp,

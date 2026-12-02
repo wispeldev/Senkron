@@ -910,7 +910,7 @@ private fun FilterPill(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) SenkronColors.OnAccentWhite else SenkronColors.GraphiteBody,
+            color = if (selected) SenkronColors.OnInvertedInk else SenkronColors.GraphiteBody,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             maxLines = 1,
         )
@@ -1080,6 +1080,8 @@ private fun EmptyNotesState(
     isFiltered: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val focusedBorderColor = SenkronColors.FocusedStoneBorder
+    val accentLineColor = SenkronColors.BurntTerracotta.copy(alpha = 0.7f)
     Column(
         modifier = modifier.padding(horizontal = 36.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1089,26 +1091,26 @@ private fun EmptyNotesState(
             val w = size.width
             val h = size.height
             drawRoundRect(
-                color = SenkronColors.FocusedStoneBorder,
+                color = focusedBorderColor,
                 topLeft = Offset(w * 0.16f, h * 0.12f),
                 size = Size(w * 0.68f, h * 0.76f),
                 cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
                 style = Stroke(width = 3f),
             )
             drawLine(
-                color = SenkronColors.BurntTerracotta.copy(alpha = 0.7f),
+                color = accentLineColor,
                 start = Offset(w * 0.30f, h * 0.34f),
                 end = Offset(w * 0.70f, h * 0.34f),
                 strokeWidth = 3f,
             )
             drawLine(
-                color = SenkronColors.FocusedStoneBorder,
+                color = focusedBorderColor,
                 start = Offset(w * 0.30f, h * 0.50f),
                 end = Offset(w * 0.66f, h * 0.50f),
                 strokeWidth = 3f,
             )
             drawLine(
-                color = SenkronColors.FocusedStoneBorder,
+                color = focusedBorderColor,
                 start = Offset(w * 0.30f, h * 0.66f),
                 end = Offset(w * 0.54f, h * 0.66f),
                 strokeWidth = 3f,
@@ -1994,7 +1996,7 @@ private fun BluetoothPickerSheet(
 
                     if (computers.isEmpty()) {
                         Surface(
-                            color = Color(0xFFFAF9F6),
+                            color = SenkronColors.SubtlePaperSurface,
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, SenkronColors.WhisperBorder),
                             modifier = Modifier.fillMaxWidth(),

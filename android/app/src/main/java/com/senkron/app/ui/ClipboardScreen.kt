@@ -235,7 +235,7 @@ fun ClipboardScreen(
                     Surface(
                         color = SenkronColors.TerracottaWash,
                         shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE7C4B6)),
+                        border = BorderStroke(1.dp, SenkronColors.TerracottaBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -527,7 +527,7 @@ private fun ClipboardFilterChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) SenkronColors.OnAccentWhite else SenkronColors.GraphiteBody,
+            color = if (selected) SenkronColors.OnInvertedInk else SenkronColors.GraphiteBody,
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
         )
     }
@@ -548,8 +548,8 @@ private fun ClipboardItemCard(
     }
     val isUrl = item.kind == ClipboardStore.KIND_URL
     val isImage = item.kind == ClipboardStore.KIND_IMAGE
-    val bgColor = if (item.pinned) Color(0xFFFBF6EC) else SenkronColors.PurePaperSurface
-    val borderColor = if (item.pinned) Color(0xFFEAE0CC) else SenkronColors.WhisperBorder
+    val bgColor = if (item.pinned) SenkronColors.PinnedFill else SenkronColors.PurePaperSurface
+    val borderColor = if (item.pinned) SenkronColors.PinnedBorder else SenkronColors.WhisperBorder
 
     var thumbnailBitmap by remember(item.id, imageFile?.absolutePath) {
         mutableStateOf<ImageBitmap?>(null)
@@ -589,7 +589,7 @@ private fun ClipboardItemCard(
                     Surface(
                         color = when {
                             isImage -> SenkronColors.TerracottaWash
-                            isUrl -> Color(0xFFEEF2F6)
+                            isUrl -> SenkronColors.SlateWash
                             else -> SenkronColors.RecessedStone
                         },
                         shape = RoundedCornerShape(6.dp),

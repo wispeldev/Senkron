@@ -41,7 +41,9 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.ScreenshotMonitor
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -91,7 +93,9 @@ import com.senkron.app.sync.PairedDevice
 import com.senkron.app.sync.SuitabilityResult
 import com.senkron.app.sync.SuitabilityStatus
 import com.senkron.app.sync.UsbLinkState
+import com.senkron.app.ui.theme.AppTheme
 import com.senkron.app.ui.theme.JetBrainsMonoFamily
+import com.senkron.app.ui.theme.LocalSenkronPalette
 import com.senkron.app.ui.theme.PlusJakartaSansFamily
 import com.senkron.app.ui.theme.SenkronColors
 import com.senkron.app.ui.theme.SpaceGroteskFamily
@@ -574,7 +578,13 @@ private fun HomeTopBar(
                 ) {
                     val context = LocalContext.current
                     val currentLang = LocalAppLang.current
+                    val isDark = LocalSenkronPalette.current.isDark
                     val langToggleDesc = s("Dil değiştir", "Switch language")
+                    val themeToggleDesc = if (isDark) {
+                        s("Açık temaya geç", "Switch to Light theme")
+                    } else {
+                        s("Koyu temaya geç", "Switch to Dark theme")
+                    }
                     ConnectionPathStatusPill(
                         connectionStatus = connectionStatus,
                         connectionPath = connectionPath,
@@ -634,6 +644,24 @@ private fun HomeTopBar(
                             )
                         }
                     }
+                    Surface(
+                        onClick = { AppTheme.toggle(context) },
+                        color = SenkronColors.RecessedStone,
+                        shape = RoundedCornerShape(9999.dp),
+                        border = BorderStroke(1.dp, SenkronColors.WhisperBorder),
+                        modifier = Modifier
+                            .size(36.dp)
+                            .semantics { contentDescription = themeToggleDesc },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = null,
+                                tint = SenkronColors.CharcoalInk,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
                 }
             }
             HorizontalDivider(thickness = 1.dp, color = SenkronColors.WhisperBorder)
@@ -643,36 +671,52 @@ private fun HomeTopBar(
 
 @Composable
 private fun HomeSenkronMark(modifier: Modifier = Modifier) {
+    val palette = LocalSenkronPalette.current
+    val markBg = if (palette.isDark) Color(0xFF222228) else palette.charcoalInk
+    val markBorder = if (palette.isDark) palette.whisperBorder else Color.Transparent
+    val backCardColor = if (palette.isDark) Color(0xFFF4F3EF) else palette.warmPaperCanvas
+    val linePrimaryColor = palette.mutedSteel
+    val lineSecondaryColor = palette.focusedStoneBorder
+    val accentCardColor = palette.burntTerracotta
     Canvas(modifier = modifier) {
         val s = minOf(size.width, size.height) / 108f
         drawRoundRect(
-            color = SenkronColors.CharcoalInk,
+            color = markBg,
             topLeft = Offset(4f * s, 4f * s),
             size = Size(100f * s, 100f * s),
             cornerRadius = CornerRadius(24f * s, 24f * s),
         )
+        if (markBorder != Color.Transparent) {
+            drawRoundRect(
+                color = markBorder,
+                topLeft = Offset(4f * s, 4f * s),
+                size = Size(100f * s, 100f * s),
+                cornerRadius = CornerRadius(24f * s, 24f * s),
+                style = Stroke(width = 2.5f * s),
+            )
+        }
         // Back Warm Paper card
         drawRoundRect(
-            color = SenkronColors.WarmPaperCanvas,
+            color = backCardColor,
             topLeft = Offset(26f * s, 25f * s),
             size = Size(36f * s, 44f * s),
             cornerRadius = CornerRadius(7f * s, 7f * s),
         )
         drawRoundRect(
-            color = SenkronColors.MutedSteel,
+            color = linePrimaryColor,
             topLeft = Offset(32f * s, 34f * s),
             size = Size(20f * s, 3.5f * s),
             cornerRadius = CornerRadius(1.75f * s, 1.75f * s),
         )
         drawRoundRect(
-            color = SenkronColors.FocusedStoneBorder,
+            color = lineSecondaryColor,
             topLeft = Offset(32f * s, 42f * s),
             size = Size(14f * s, 3.5f * s),
             cornerRadius = CornerRadius(1.75f * s, 1.75f * s),
         )
         // Front Burnt Terracotta card
         drawRoundRect(
-            color = SenkronColors.BurntTerracotta,
+            color = accentCardColor,
             topLeft = Offset(46f * s, 39f * s),
             size = Size(36f * s, 44f * s),
             cornerRadius = CornerRadius(7f * s, 7f * s),
@@ -705,7 +749,7 @@ private fun PairingNoticeBanner(
 ) {
     val bg = if (isSuccess) SenkronColors.SyncEmeraldWash else SenkronColors.TerracottaWash
     val fg = if (isSuccess) SenkronColors.SyncEmerald else SenkronColors.BurntTerracotta
-    val border = if (isSuccess) Color(0xFFBBE2D0) else Color(0xFFE7C4B6)
+    val border = if (isSuccess) SenkronColors.SyncEmeraldBorder else SenkronColors.TerracottaBorder
 
     Surface(
         color = bg,
@@ -1327,7 +1371,7 @@ private fun ConnectionSuitabilityCard(
     onRunTest: () -> Unit,
 ) {
     Surface(
-        color = Color(0xFFFAF9F6),
+        color = SenkronColors.SubtlePaperSurface,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, SenkronColors.WhisperBorder),
         modifier = Modifier.fillMaxWidth(),
