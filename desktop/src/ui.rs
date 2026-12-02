@@ -5724,7 +5724,11 @@ impl SenkronApp {
                         let start_btn = egui::Button::new(
                             RichText::new(start_lbl)
                                 .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                .color(pal.on_accent),
+                                .color(if connected && bt_only {
+                                    pal.chip_active_fg
+                                } else {
+                                    pal.on_accent
+                                }),
                         )
                         .fill(if !connected {
                             pal.ink_muted
@@ -6145,7 +6149,11 @@ impl SenkronApp {
                             let btn = egui::Button::new(
                                 RichText::new(share_lbl)
                                     .font(FontId::new(13.5, FontFamily::Name("ui_semibold".into())))
-                                    .color(pal.on_accent),
+                                    .color(if connected && bt_only {
+                                        pal.chip_active_fg
+                                    } else {
+                                        pal.on_accent
+                                    }),
                             )
                             .fill(if !connected {
                                 pal.ink_muted
