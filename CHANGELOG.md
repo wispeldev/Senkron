@@ -2,6 +2,25 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.2] - 2026-12-02
+
+### Fixed
+- **Two-Way Remote Control (Phone <-> PC):**
+  - Unified Android `PcScreenInteractiveCanvas` touch handling into a single `awaitEachGesture` pipeline (`MediaScreen.kt`), fixing a Jetpack Compose conflict where stacked `detectTapGestures` and `detectDragGestures` consumed each other's `down` events and blocked taps, drags, scrolling, and cursor movement.
+  - Added smooth single-finger PC cursor movement in click modes, removed the 300ms double-tap delay on single clicks, and prevented outer `verticalScroll` from stealing canvas touches.
+  - Separated Windows `SendInput` cursor `MOVE` from `LEFTDOWN`/`LEFTUP` (`4 ms` hover settle, `15 ms` click hold) in `desktop/src/screen.rs` so modern apps (Chrome, Electron, Taskbar, UWP) reliably register remote clicks.
+  - Added `latest_pos()` release fallback in `desktop/src/ui.rs` so PC-to-phone taps are never dropped if `pointer_interact_pos()` is empty on release.
+- **Screen Mirroring (H.264 HW Streaming):**
+  - Fixed a Phone -> PC H.264 decoder deadlock in `desktop/src/network.rs` where Windows Media Foundation MFT buffering (`Ok(None)` on the first IDR) caused all subsequent P-frames to be dropped.
+  - Fixed PC -> Phone `H264SurfaceDecoder` dropping the initial `SPS+PPS+IDR` keyframe on brief hardware startup timeouts (`4 ms` -> `25 ms`) and clearing `waitingForConfigOrKeyframe` before `queueInputBuffer` succeeded.
+  - Throttled drop-induced PC -> Phone keyframe requests (`600 ms`) to prevent IDR congestion storms.
+- **Android Background Clipboard & Keyboard Stability:**
+  - Added a zero-toast `ClipDescription.timestamp` gate in `LanSyncEngine` so background probes only call `primaryClip` when new clipboard content was actually copied.
+  - Added `typeViewLongClicked`, icon/toolbar/menu triggers, and self-toast filtering so copying from SMS apps and icon-only copy buttons works reliably.
+  - Set `SOFT_INPUT_STATE_UNCHANGED` on `ClipboardOverlayReader` and deferred speculative probes while the soft keyboard (IME) is visible (`pendingProbeOnImeClose`) to eliminate keyboard open/close bouncing while typing.
+- **CI & Rust 1.100 Compatibility:**
+  - Resolved all Rust 1.100 Clippy warnings across `desktop/src/{ui,network,p2p,screen,video_hw}.rs` so GitHub Actions CI passes cleanly with `-D warnings`.
+
 ## [1.1.1] - 2026-11-29
 
 ### Fixed
