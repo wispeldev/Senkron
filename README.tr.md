@@ -5,7 +5,7 @@
 # Senkron
 
 <p>
-  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.2-C85A32?style=flat-square" alt="Sürüm 1.1.2" />
+  <img src="https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.1.3-C85A32?style=flat-square" alt="Sürüm 1.1.3" />
   <img src="https://img.shields.io/badge/Masa%C3%BCst%C3%BC-Rust-DEA584?style=flat-square&logo=rust&logoColor=18181B" alt="Masaüstü: Rust" />
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-18181B?style=flat-square" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-1E7A55?style=flat-square" alt="Android 8.0+" />
@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/lisans-AGPLv3%20%7C%20Ticari-71717A?style=flat-square" alt="AGPLv3 / Ticari Lisans" />
 </p>
 
-Windows bilgisayarınız ile Android telefonunuz arasında **bulut sunucusu olmadan**, uçtan uca şifreli (**AES-256-GCM**) çalışan **anlık ortak pano, otomatik ekran görüntüsü aktarımı, notlar, dosya transferi, ekran yansıtma, 2. ekran ve çift yönlü uzaktan kontrol** uygulaması.
+Windows bilgisayarınız ile Android telefonunuz arasında **bulut sunucusu olmadan**, uçtan uca şifreli (**AES-256-GCM**) çalışan **anlık ortak pano, otomatik ekran görüntüsü aktarımı, notlar, dosya transferi, ekran yansıtma, 2. ekran ve çift yönlü uzaktan kontrol** uygulaması. Her iki platformda da varsayılan **Warm Obsidian Koyu Tema** (tek tıkla Açık/Koyu tema geçişi) ve canlı **Türkçe / İngilizce** dil desteği sunar.
 
 <p align="center">
   <img src="docs/screenshots/hero_overview.png" alt="Senkron Genel Bakış" width="100%" />

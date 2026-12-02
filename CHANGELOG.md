@@ -2,6 +2,21 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.3] - 2026-12-03
+
+### Added
+- **Warm Obsidian Dark Theme (New Default):**
+  - Added full dark-mode support as the new default theme on both Windows Desktop (Rust/egui) and Android (Kotlin/Jetpack Compose).
+  - Added a 1-click Light/Dark theme toggle next to the `TR / EN` language switcher with persistent preferences (`settings.json` on Desktop, `SharedPreferences` on Android).
+- **Platform Chrome & System Bar Integration:**
+  - Wired Windows native dark titlebar switching via `ViewportCommand::SetTheme` so the window frame matches the active theme.
+  - Added Android cold-start dark XML theme (`values-v27/themes.xml`) and dynamic `enableEdgeToEdge` status/navigation bar contrast updates to eliminate white flash on launch.
+
+### Changed
+- **Theme-Aware Surface & Contrast Polish:**
+  - Updated all 6 note card color tints to adapt cleanly between Light and Dark palettes while keeping video preview stages on a fixed dark surface.
+  - Improved active chip contrast with inverted-ink foreground tokens (`chip_active_fg`) and fixed Bluetooth preview CTA button contrast on `slate_ink` surfaces.
+
 ## [1.1.2] - 2026-12-02
 
 ### Fixed

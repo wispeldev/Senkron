@@ -5,7 +5,7 @@
 # Senkron
 
 <p>
-  <img src="https://img.shields.io/badge/version-1.1.2-C85A32?style=flat-square" alt="Version 1.1.2" />
+  <img src="https://img.shields.io/badge/version-1.1.3-C85A32?style=flat-square" alt="Version 1.1.3" />
   <img src="https://img.shields.io/badge/Desktop-Rust-DEA584?style=flat-square&logo=rust&logoColor=18181B" alt="Desktop: Rust" />
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-18181B?style=flat-square" alt="Windows 10/11" />
   <img src="https://img.shields.io/badge/Android-8.0%2B-1E7A55?style=flat-square" alt="Android 8.0+" />
@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/license-AGPLv3%20%7C%20Commercial-71717A?style=flat-square" alt="AGPLv3 / Commercial License" />
 </p>
 
-A **cloud-free**, end-to-end encrypted (**AES-256-GCM**) workspace connecting your Windows PC and Android phone for **instant shared clipboard, automatic screenshot sync, notes, file transfer, screen mirroring, 2nd display mode, and two-way remote control**. Includes built-in **English / Turkish** live language switching on both platforms.
+A **cloud-free**, end-to-end encrypted (**AES-256-GCM**) workspace connecting your Windows PC and Android phone for **instant shared clipboard, automatic screenshot sync, notes, file transfer, screen mirroring, 2nd display mode, and two-way remote control**. Includes a default **Warm Obsidian Dark Theme** with 1-click Light/Dark toggling and built-in **English / Turkish** live language switching on both platforms.
 
 <p align="center">
   <img src="docs/screenshots/en/hero_overview.png" alt="Senkron Overview" width="100%" />
