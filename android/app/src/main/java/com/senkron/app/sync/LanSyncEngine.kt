@@ -949,6 +949,10 @@ class LanSyncEngine(context: Context) {
             return
         }
         if (!allowSilentOverlayFallback) return
+        if (SenkronClipboardAccessibilityService.isSoftKeyboardVisible()) {
+            SenkronClipboardAccessibilityService.deferProbeUntilImeCloses()
+            return
+        }
         if (!silentOverlayGate.tryAcquire(SystemClock.elapsedRealtime())) return
 
         clipboardOverlayReader.probeClipboardInFocus(retryIfUnchanged = retryIfUnchanged)

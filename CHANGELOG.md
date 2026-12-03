@@ -2,6 +2,16 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.4] - 2026-12-03
+
+### Fixed
+- **Android Soft Keyboard (IME) Stability:**
+  - Enforced strict IME protection in `SenkronClipboardAccessibilityService` and `LanSyncEngine` so the 1x1 background clipboard focus probe (`ClipboardOverlayReader`) never opens while the soft keyboard is visible (`TYPE_INPUT_METHOD`), deferring pending probes until `500 ms` after the keyboard closes.
+  - Replaced substring copy-cue checks with word-boundary regex matching (`COPY_CUE_REGEX`) and removed noisy non-copy speculative triggers (`isActionOrMenuNode`, `app_switch`, arbitrary toast/notification probes) to eliminate HyperOS "displaying over other apps" flashes while preserving reliable background clipboard sync.
+- **Android Foreground Service & System Bar Polish:**
+  - Removed live per-tick `rttMs` updates from `SenkronForegroundService`'s notification text, unified searching/connecting summaries, deduplicated `nm.notify()` calls to genuine text/projection state transitions, and guarded redundant `startService()` calls from `MainActivity.onStart()`.
+  - Switched `MainActivity` `enableEdgeToEdge` style updates from `SideEffect` to `LaunchedEffect(isDark)` so system bar styling only re-runs when the active theme changes.
+
 ## [1.1.3] - 2026-12-03
 
 ### Added

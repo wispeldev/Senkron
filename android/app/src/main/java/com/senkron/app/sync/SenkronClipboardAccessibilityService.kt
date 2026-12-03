@@ -31,10 +31,8 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     private var lastSelectionTriggerElapsedMs = 0L
     private var lastStrongTriggerElapsedMs = 0L
     private var lastSpeculativeTriggerElapsedMs = 0L
-    private var lastImeProbeElapsedMs = 0L
     private var lastLongClickElapsedMs = 0L
     private var lastWindowCloseTriggerElapsedMs = 0L
-    private var lastForegroundPkg: String? = null
     private var prevAppWindowIds: Set<Int> = emptySet()
     private var prevImeVisible = false
     private var pendingProbeOnImeClose = false
@@ -165,10 +163,6 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     lastLongClickElapsedMs = 0L
                     shouldProbe = true
                     probeReason = "click_after_long_press"
-                } else if (!isImeVisible() && isActionOrMenuNode(event, src)) {
-                    // Tapped a toolbar/menu/chip/link-action button while keyboard is closed.
-                    shouldProbe = true
-                    probeReason = "click_action_node"
                 }
             }
 
@@ -188,20 +182,6 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
                     shouldProbe = true
                     strongCue = true
                     probeReason = "confirmation_cue"
-                } else if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                    cueBuilder.isNotEmpty() &&
-                    !isImeVisible()
-                ) {
-                    // Toast or accessibility announcement while keyboard is closed.
-                    shouldProbe = true
-                    probeReason = "toast_or_announcement"
-                } else if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && !pkg.isNullOrBlank()) {
-                    val prevPkg = lastForegroundPkg
-                    lastForegroundPkg = pkg
-                    if (prevPkg != null && prevPkg != pkg && !isImeVisible()) {
-                        shouldProbe = true
-                        probeReason = "app_switch:$prevPkg->$pkg"
-                    }
                 }
             }
 
@@ -252,21 +232,11 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     }
 
     private fun scheduleProbe(engine: LanSyncEngine, strongCue: Boolean) {
-        val imeOpen = isImeVisible()
-        if (imeOpen) {
-            // On Android 12–15 / Xiaomi HyperOS, focusing a 1x1 overlay while the soft keyboard
-            // is open causes InputMethodManagerService to hide and re-show the keyboard.
-            // Never steal focus for speculative cues while typing: defer until the IME closes.
-            if (!strongCue) {
-                pendingProbeOnImeClose = true
-                return
-            }
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastImeProbeElapsedMs < 3000L) {
-                pendingProbeOnImeClose = true
-                return
-            }
-            lastImeProbeElapsedMs = now
+        if (isImeVisible()) {
+            // Hard protection: NEVER focus the 1x1 overlay while the soft keyboard is visible,
+            // as doing so causes InputMethodManagerService / HyperOS to bounce the keyboard.
+            pendingProbeOnImeClose = true
+            return
         }
 
         pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
@@ -274,22 +244,28 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
         val firstDelay = if (strongCue) 140L else 180L
         val runnable = Runnable {
-            engine.handleBackgroundClipboardCue(
-                allowSilentOverlayFallback = true,
-                retryIfUnchanged = strongCue && !imeOpen,
-            )
+            if (!isImeVisible()) {
+                engine.handleBackgroundClipboardCue(
+                    allowSilentOverlayFallback = true,
+                    retryIfUnchanged = strongCue,
+                )
+            } else {
+                pendingProbeOnImeClose = true
+            }
         }
         pendingCueRunnable = runnable
         mainHandler.postDelayed(runnable, firstDelay)
 
-        // Only schedule a follow-up probe for strong copy cues when the keyboard is closed,
-        // so typing sessions can never experience repeated focus/IME bounces.
-        if (strongCue && !imeOpen) {
+        if (strongCue) {
             val followup = Runnable {
-                engine.handleBackgroundClipboardCue(
-                    allowSilentOverlayFallback = true,
-                    retryIfUnchanged = false,
-                )
+                if (!isImeVisible()) {
+                    engine.handleBackgroundClipboardCue(
+                        allowSilentOverlayFallback = true,
+                        retryIfUnchanged = false,
+                    )
+                } else {
+                    pendingProbeOnImeClose = true
+                }
             }
             pendingFollowupRunnable = followup
             mainHandler.postDelayed(followup, 650L)
@@ -481,11 +457,24 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Flush any clipboard probe that was deferred while the user's keyboard was open.
+        // Flush any clipboard probe that was deferred while the user's keyboard was open,
+        // after a 500ms settle delay so momentary IME transitions don't bounce the keyboard.
         if (wasImeVisible && !imeNowVisible && pendingProbeOnImeClose) {
             pendingProbeOnImeClose = false
             Log.d(TAG, "trigger probe reason=deferred_on_ime_close")
-            scheduleProbe(engine, strongCue = false)
+            pendingCueRunnable?.let { mainHandler.removeCallbacks(it) }
+            val deferredRunnable = Runnable {
+                if (!isImeVisible()) {
+                    engine.handleBackgroundClipboardCue(
+                        allowSilentOverlayFallback = true,
+                        retryIfUnchanged = false,
+                    )
+                } else {
+                    pendingProbeOnImeClose = true
+                }
+            }
+            pendingCueRunnable = deferredRunnable
+            mainHandler.postDelayed(deferredRunnable, 500L)
             return
         }
 
@@ -513,52 +502,16 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun markPendingProbeOnImeClose() {
+        pendingProbeOnImeClose = true
+    }
+
     private fun isImeVisible(): Boolean {
         return try {
             windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         } catch (_: Exception) {
             false
         }
-    }
-
-    private fun isActionOrMenuNode(event: AccessibilityEvent, src: AccessibilityNodeInfo?): Boolean {
-        val sb = StringBuilder()
-        event.className?.let { sb.append(it).append(' ') }
-        if (src != null) {
-            src.className?.let { sb.append(it).append(' ') }
-            try {
-                src.viewIdResourceName?.let { sb.append(it).append(' ') }
-            } catch (_: Exception) {
-            }
-            val parent = try {
-                src.parent
-            } catch (_: Exception) {
-                null
-            }
-            if (parent != null) {
-                parent.className?.let { sb.append(it).append(' ') }
-                try {
-                    parent.viewIdResourceName?.let { sb.append(it).append(' ') }
-                } catch (_: Exception) {
-                }
-            }
-        }
-        val meta = sb.toString().lowercase(Locale.ROOT)
-        return meta.contains("actionmenu") ||
-            meta.contains("menuitem") ||
-            meta.contains("toolbar") ||
-            meta.contains("action_bar") ||
-            meta.contains("actionbar") ||
-            meta.contains("chip") ||
-            meta.contains("copy") ||
-            meta.contains("clip") ||
-            meta.contains("share") ||
-            meta.contains("dialog") ||
-            meta.contains("sheet") ||
-            meta.contains("popup") ||
-            meta.contains("imagebutton") ||
-            meta.contains("link") ||
-            meta.contains("url")
     }
 
     private fun safeEventSource(event: AccessibilityEvent): AccessibilityNodeInfo? {
@@ -608,13 +561,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
     }
 
     private fun hasCopyCue(lowerText: String): Boolean {
-        return lowerText.contains("kopya") ||
-            lowerText.contains("copy") ||
-            lowerText.contains("copied") ||
-            lowerText.contains("kes") ||
-            lowerText.contains("cut") ||
-            lowerText.contains("pano") ||
-            lowerText.contains("clip")
+        return COPY_CUE_REGEX.containsMatchIn(lowerText)
     }
 
     private fun hasCopyConfirmationCue(lowerText: String): Boolean {
@@ -626,10 +573,17 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "SenkronClip"
+        private val COPY_CUE_REGEX = Regex("""(?iu)\b(kopya\w*|copy|copied|cut|kes|pano|panoya|clipboard)\b""")
 
         @Volatile
         private var instanceRef: WeakReference<SenkronClipboardAccessibilityService>? = null
 
         fun activeInstance(): SenkronClipboardAccessibilityService? = instanceRef?.get()
+
+        fun isSoftKeyboardVisible(): Boolean = activeInstance()?.isImeVisible() == true
+
+        fun deferProbeUntilImeCloses() {
+            activeInstance()?.markPendingProbeOnImeClose()
+        }
     }
 }

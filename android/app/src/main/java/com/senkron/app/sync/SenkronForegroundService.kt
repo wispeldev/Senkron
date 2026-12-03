@@ -41,6 +41,8 @@ class SenkronForegroundService : Service() {
 
     @Volatile
     private var mediaProjectionElevated = false
+    private var lastNotifiedSummary: String? = null
+    private var lastNotifiedProjection: Boolean? = null
 
     private val engine: LanSyncEngine
         get() = (application as SenkronApplication).syncEngine
@@ -49,8 +51,11 @@ class SenkronForegroundService : Service() {
         super.onCreate()
         serviceRunning = true
         createNotificationChannel()
+        val initialSummary = sNow("Bağlantı Aranıyor...", "Searching for PC...")
+        lastNotifiedSummary = initialSummary
+        lastNotifiedProjection = false
         startForegroundWithType(
-            buildNotification(sNow("Bağlantı Aranıyor...", "Searching for PC...")),
+            buildNotification(initialSummary),
             includeMediaProjection = false,
         )
         engine.start()
@@ -87,8 +92,11 @@ class SenkronForegroundService : Service() {
                     idleShutdownJob?.cancel()
                     idleShutdownJob = null
                     mediaProjectionElevated = true
+                    val summary = sNow("Telefon ekranı paylaşılıyor...", "Sharing phone screen...")
+                    lastNotifiedSummary = summary
+                    lastNotifiedProjection = true
                     startForegroundWithType(
-                        buildNotification(sNow("Telefon ekranı paylaşılıyor...", "Sharing phone screen...")),
+                        buildNotification(summary),
                         includeMediaProjection = true,
                     )
                     engine.startPhoneScreenCaptureWithProjection(
@@ -106,8 +114,11 @@ class SenkronForegroundService : Service() {
             ACTION_DOWNGRADE_PROJECTION -> {
                 if (mediaProjectionElevated) {
                     mediaProjectionElevated = false
+                    val summary = sNow("Eşitleme Aktif", "Sync Active")
+                    lastNotifiedSummary = summary
+                    lastNotifiedProjection = false
                     startForegroundWithType(
-                        buildNotification(sNow("Eşitleme Aktif", "Sync Active")),
+                        buildNotification(summary),
                         includeMediaProjection = false,
                     )
                 }
@@ -161,16 +172,15 @@ class SenkronForegroundService : Service() {
                 ) { status, path, trusted -> Triple(status, path, trusted) },
                 combine(
                     engine.connectedPeerName,
-                    engine.rttMs,
                     engine.phoneScreenSharingActive,
-                ) { peerName, rtt, sharing -> Triple(peerName, rtt, sharing) },
+                ) { peerName, sharing -> peerName to sharing },
                 combine(
                     _appInForeground,
                     AppI18n.lang,
                 ) { inFg, lang -> inFg to lang },
             ) { left, right, extra ->
                 val (status, path, trusted) = left
-                val (peerName, rtt, sharing) = right
+                val (peerName, sharing) = right
                 val (inForeground, lang) = extra
                 val isConnectedTrusted = status == ConnectionStatus.CONNECTED && trusted
                 val pathLabel = when (path) {
@@ -183,11 +193,7 @@ class SenkronForegroundService : Service() {
                 val fallbackDesktop = s(lang, "Masaüstü", "Desktop")
                 val summary = when {
                     sharing -> "${s(lang, "Ekran Paylaşılıyor", "Sharing Screen")} · $pathLabel · ${peerName ?: fallbackDesktop}"
-                    isConnectedTrusted -> {
-                        val name = peerName ?: fallbackDesktop
-                        if (rtt != null) "$pathLabel · $rtt ms · $name" else "$pathLabel · $name"
-                    }
-                    status == ConnectionStatus.CONNECTING -> s(lang, "Eşleşme / Bağlantı bekleniyor...", "Waiting for pairing / connection...")
+                    isConnectedTrusted -> "$pathLabel · ${peerName ?: fallbackDesktop}"
                     else -> s(lang, "Bağlantı Aranıyor... (2 dk sonra otomatik kapanır)", "Searching for PC... (auto-stops in 2 min)")
                 }
                 val shouldIdleStop = !inForeground && !isConnectedTrusted && !sharing && !mediaProjectionElevated
@@ -212,8 +218,12 @@ class SenkronForegroundService : Service() {
                     idleShutdownJob?.cancel()
                     idleShutdownJob = null
                 }
-                val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                nm.notify(NOTIFICATION_ID, buildNotification(uiState.summary, uiState.lang))
+                if (uiState.summary != lastNotifiedSummary || mediaProjectionElevated != lastNotifiedProjection) {
+                    lastNotifiedSummary = uiState.summary
+                    lastNotifiedProjection = mediaProjectionElevated
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    nm.notify(NOTIFICATION_ID, buildNotification(uiState.summary, uiState.lang))
+                }
             }
         }
     }
@@ -331,6 +341,7 @@ class SenkronForegroundService : Service() {
         }
 
         fun startService(context: Context) {
+            if (serviceRunning) return
             val intent = Intent(context, SenkronForegroundService::class.java)
             try {
                 ContextCompat.startForegroundService(context, intent)

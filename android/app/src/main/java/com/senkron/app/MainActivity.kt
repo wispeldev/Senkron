@@ -9,7 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.senkron.app.sync.SenkronForegroundService
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by AppTheme.mode.collectAsState()
             val isDark = themeMode == AppThemeMode.DARK
 
-            SideEffect {
+            LaunchedEffect(isDark) {
                 val barStyle = if (isDark) {
                     SystemBarStyle.dark(AndroidColor.TRANSPARENT)
                 } else {
