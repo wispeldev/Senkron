@@ -573,7 +573,7 @@ class SenkronClipboardAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "SenkronClip"
-        private val COPY_CUE_REGEX = Regex("""(?iu)\b(kopya\w*|copy|copied|cut|kes|pano|panoya|clipboard)\b""")
+        private val COPY_CUE_REGEX = Regex("""(?iu)(?<!\p{L})(kopya\p{L}*|copy|copied|cut|kes|pano|panoya|clipboard)(?!\p{L})""")
 
         @Volatile
         private var instanceRef: WeakReference<SenkronClipboardAccessibilityService>? = null

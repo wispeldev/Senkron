@@ -18,27 +18,31 @@ static SECOND_DISPLAY_EXTEND_EPOCH: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0);
 static SMOOTH_EDGE_AUTO_ENABLED: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(true);
-static SAVED_DOCK_MOVING_STATE: std::sync::Mutex<Option<bool>> = std::sync::Mutex::new(None);
+static SAVED_DOCK_MOVING_STATE: std::sync::Mutex<Option<(bool, bool)>> =
+    std::sync::Mutex::new(None);
 
-/// Disables Windows sticky monitor-edge docking (`SPI_SETDOCKMOVING=0`) while preserving `DragFromMaximize`.
+/// Disables Windows sticky monitor-edge docking (`SPI_SETDOCKMOVING=0`) and Snap Assist edge barrier
+/// (`SPI_SETWINARRANGING=0`) during Extended 2nd Display sessions while preserving prior user settings.
 pub fn apply_smooth_edge_crossing() -> bool {
     if let Ok(mut saved) = SAVED_DOCK_MOVING_STATE.lock() {
         if saved.is_none() {
-            *saved = Some(get_dock_moving_enabled());
+            *saved = Some((get_dock_moving_enabled(), get_win_arranging_enabled()));
         }
     }
     let _ = set_dock_moving_session(false);
-    !get_dock_moving_enabled()
+    let _ = set_win_arranging_session(false);
+    !get_dock_moving_enabled() && !get_win_arranging_enabled()
 }
 
-/// Restores Windows' original `SPI_SETDOCKMOVING` state saved prior to smoothing.
+/// Restores Windows' original `SPI_SETDOCKMOVING` and `SPI_SETWINARRANGING` states saved prior to smoothing.
 pub fn restore_smooth_edge_crossing() {
     let orig = SAVED_DOCK_MOVING_STATE
         .lock()
         .ok()
         .and_then(|mut guard| guard.take());
-    if let Some(orig_enabled) = orig {
-        let _ = set_dock_moving_session(orig_enabled);
+    if let Some((orig_dock, orig_win_arranging)) = orig {
+        let _ = set_dock_moving_session(orig_dock);
+        let _ = set_win_arranging_session(orig_win_arranging);
     }
 }
 
@@ -57,6 +61,9 @@ pub fn set_smooth_edge_auto_enabled(enabled: bool) -> bool {
         restore_smooth_edge_crossing();
         if !get_dock_moving_enabled() {
             let _ = set_dock_moving_session(true);
+        }
+        if !get_win_arranging_enabled() {
+            let _ = set_win_arranging_session(true);
         }
         true
     }
@@ -2579,15 +2586,17 @@ mod win32 {
         }
     }
 
+    const SPI_GETWINARRANGING: u32 = 0x0082;
+    const SPI_SETWINARRANGING: u32 = 0x0083;
     const SPI_GETDOCKMOVING: u32 = 0x0090;
     const SPI_SETDOCKMOVING: u32 = 0x0091;
     const SPIF_SENDCHANGE: u32 = 0x0002;
 
-    pub fn get_dock_moving_enabled() -> bool {
+    fn get_spi_bool(get_action: u32) -> bool {
         let mut val: i32 = 1;
         let ok = unsafe {
             SystemParametersInfoW(
-                SPI_GETDOCKMOVING,
+                get_action,
                 0,
                 (&mut val as *mut i32).cast::<c_void>(),
                 0,
@@ -2600,27 +2609,49 @@ mod win32 {
         }
     }
 
-    fn set_dock_moving_with_flags(enabled: bool, flags: u32) -> bool {
+    fn set_spi_bool_with_flags(
+        get_action: u32,
+        set_action: u32,
+        enabled: bool,
+        flags: u32,
+    ) -> bool {
         let _ = unsafe {
             SystemParametersInfoW(
-                SPI_SETDOCKMOVING,
+                set_action,
                 u32::from(enabled),
                 std::ptr::null_mut(),
                 flags,
             )
         };
-        if get_dock_moving_enabled() == enabled {
+        if get_spi_bool(get_action) == enabled {
             return true;
         }
         let pv = std::ptr::null_mut::<u8>()
             .wrapping_add(usize::from(enabled))
             .cast::<c_void>();
-        let _ = unsafe { SystemParametersInfoW(SPI_SETDOCKMOVING, 0, pv, flags) };
-        get_dock_moving_enabled() == enabled
+        let _ = unsafe { SystemParametersInfoW(set_action, 0, pv, flags) };
+        get_spi_bool(get_action) == enabled
+    }
+
+    pub fn get_dock_moving_enabled() -> bool {
+        get_spi_bool(SPI_GETDOCKMOVING)
     }
 
     pub fn set_dock_moving_session(enabled: bool) -> bool {
-        set_dock_moving_with_flags(enabled, SPIF_SENDCHANGE)
+        set_spi_bool_with_flags(SPI_GETDOCKMOVING, SPI_SETDOCKMOVING, enabled, SPIF_SENDCHANGE)
+    }
+
+    pub fn get_win_arranging_enabled() -> bool {
+        get_spi_bool(SPI_GETWINARRANGING)
+    }
+
+    pub fn set_win_arranging_session(enabled: bool) -> bool {
+        set_spi_bool_with_flags(
+            SPI_GETWINARRANGING,
+            SPI_SETWINARRANGING,
+            enabled,
+            SPIF_SENDCHANGE,
+        )
     }
 }
 
@@ -2727,34 +2758,53 @@ mod win32 {
     pub fn set_dock_moving_session(_enabled: bool) -> bool {
         false
     }
+
+    pub fn get_win_arranging_enabled() -> bool {
+        true
+    }
+
+    pub fn set_win_arranging_session(_enabled: bool) -> bool {
+        false
+    }
 }
 
 pub use win32::{
     apply_remote_input_for_window_with_mode, capture_rect_jpeg_on_current_desktop,
     capture_window_encoded_if_changed, dispatch_send_input_public, get_dock_moving_enabled,
-    list_capturable_windows, list_monitors, list_window_thumbnails, restore_pc_screen_dim,
-    restore_window_if_minimized, set_dock_moving_session, set_monitor_resolution,
-    toggle_pc_screen_dim, virtual_screen_rect, ScreenCapturer,
+    get_win_arranging_enabled, list_capturable_windows, list_monitors, list_window_thumbnails,
+    restore_pc_screen_dim, restore_window_if_minimized, set_dock_moving_session,
+    set_monitor_resolution, set_win_arranging_session, toggle_pc_screen_dim, virtual_screen_rect,
+    ScreenCapturer,
 };
 
 #[cfg(all(test, target_os = "windows"))]
 mod tests {
     use super::*;
 
-    struct DockMovingTestGuard(bool);
+    struct DockMovingTestGuard {
+        dock_moving: bool,
+        win_arranging: bool,
+    }
     impl Drop for DockMovingTestGuard {
         fn drop(&mut self) {
-            let _ = set_dock_moving_session(self.0);
+            let _ = set_dock_moving_session(self.dock_moving);
+            let _ = set_win_arranging_session(self.win_arranging);
         }
     }
 
     #[test]
     fn smooth_edge_crossing_disables_and_restores_dock_moving() {
-        let orig = get_dock_moving_enabled();
-        let _guard = DockMovingTestGuard(orig);
+        let orig_dock = get_dock_moving_enabled();
+        let orig_win_arr = get_win_arranging_enabled();
+        let _guard = DockMovingTestGuard {
+            dock_moving: orig_dock,
+            win_arranging: orig_win_arr,
+        };
         assert!(apply_smooth_edge_crossing());
         assert!(!get_dock_moving_enabled());
+        assert!(!get_win_arranging_enabled());
         restore_smooth_edge_crossing();
-        assert_eq!(get_dock_moving_enabled(), orig);
+        assert_eq!(get_dock_moving_enabled(), orig_dock);
+        assert_eq!(get_win_arranging_enabled(), orig_win_arr);
     }
 }

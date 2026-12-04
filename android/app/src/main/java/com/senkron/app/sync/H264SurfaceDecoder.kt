@@ -363,6 +363,7 @@ class H264SurfaceDecoder(
                 }
             }
             codec.configure(format, surface, null, 0)
+            runCatching { codec.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT) }
             codec.start()
             codec
         } catch (_: Throwable) {

@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.SurfaceTexture
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.provider.Settings
 import android.view.Surface
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.TextureView
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -2430,7 +2432,10 @@ private fun PcScreenInteractiveCanvas(
     DisposableEffect(useH264Surface) {
         onDispose {
             if (!useH264Surface) {
-                currentSurface?.let { latestDetach(it) }
+                currentSurface?.let {
+                    latestDetach(it)
+                    runCatching { it.release() }
+                }
                 currentSurface = null
             }
         }
@@ -2606,39 +2611,58 @@ private fun PcScreenInteractiveCanvas(
                 frameAspect
             }
             val matchHeight = containerAspect > frameAspect
+            val fitModifier = if (matchHeight) {
+                Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(frameAspect, matchHeightConstraintsFirst = true)
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(frameAspect, matchHeightConstraintsFirst = false)
+            }
             AndroidView(
                 factory = { ctx ->
-                    SurfaceView(ctx).apply {
-                        holder.addCallback(
-                            object : SurfaceHolder.Callback {
-                                override fun surfaceCreated(holder: SurfaceHolder) {
-                                    currentSurface = holder.surface
-                                    latestAttach(holder.surface)
-                                    latestKeyframe()
-                                }
-
-                                override fun surfaceChanged(
-                                    holder: SurfaceHolder,
-                                    format: Int,
-                                    width: Int,
-                                    height: Int,
-                                ) {
-                                    currentSurface = holder.surface
-                                    latestAttach(holder.surface)
-                                    latestKeyframe()
-                                }
-
-                                override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                    val destroyed = holder.surface
-                                    if (currentSurface === destroyed) currentSurface = null
-                                    latestDetach(destroyed)
-                                }
-                            },
+                    TextureView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT,
                         )
+                        isOpaque = true
+                        surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                            override fun onSurfaceTextureAvailable(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int,
+                            ) {
+                                val surface = Surface(surfaceTexture)
+                                currentSurface = surface
+                                latestAttach(surface)
+                                latestKeyframe()
+                            }
+
+                            override fun onSurfaceTextureSizeChanged(
+                                surfaceTexture: SurfaceTexture,
+                                width: Int,
+                                height: Int,
+                            ) {
+                                latestKeyframe()
+                            }
+
+                            override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
+                                val detached = currentSurface
+                                currentSurface = null
+                                if (detached != null) {
+                                    latestDetach(detached)
+                                    runCatching { detached.release() }
+                                }
+                                return true
+                            }
+
+                            override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+                        }
                     }
                 },
-                modifier = Modifier
-                    .aspectRatio(frameAspect, matchHeightConstraintsFirst = matchHeight)
+                modifier = fitModifier
                     .graphicsLayer {
                         scaleX = zoomScale
                         scaleY = zoomScale

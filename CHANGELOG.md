@@ -2,6 +2,17 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.5] - 2026-12-05
+
+### Fixed
+- **2nd Display & Screen Mirroring Rendering (Android):**
+  - Replaced `SurfaceView` with `TextureView` and explicit `fitModifier` (`fillMaxHeight`/`fillMaxWidth` + `aspectRatio`) in `MediaScreen.kt` (`PcScreenInteractiveCanvas`) so portrait-to-landscape transitions in 2nd Display mode never crop or misalign the PC screen on Android 14–15 / Xiaomi HyperOS, and pinch-to-zoom/pan clips cleanly.
+  - Set `MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT` in `H264SurfaceDecoder.kt` so hardware decoders never crop 16:9 desktop frames on tall phone screens.
+- **Smooth Extended Monitor-Edge Crossing (Windows 11):**
+  - Updated `apply_smooth_edge_crossing()` and `restore_smooth_edge_crossing()` in `desktop/src/screen.rs` to disable and restore Windows 11's `SPI_SETWINARRANGING` (`0x0083`) alongside `SPI_SETDOCKMOVING` (`0x0091`), eliminating sticky monitor-edge resistance when dragging windows onto the extended 2nd display.
+- **Android Background Clipboard Cue Matching:**
+  - Updated `COPY_CUE_REGEX` in `SenkronClipboardAccessibilityService.kt` to use Unicode letter boundaries (`(?<!\p{L})...(?!\p{L})`) instead of `\b` so underscore-joined Android resource IDs (`action_copy`, `copy_link`, `btn_copy`) match reliably without false positives.
+
 ## [1.1.4] - 2026-12-03
 
 ### Fixed
