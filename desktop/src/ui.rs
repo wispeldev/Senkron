@@ -752,6 +752,10 @@ pub struct SenkronApp {
     connect_modal_open: bool,
     connect_ip_input: String,
     toast: Option<(bool, String, Instant)>,
+
+    tray: Option<crate::tray::TrayHandle>,
+    allow_exit: Arc<AtomicBool>,
+    main_hwnd_captured: bool,
 }
 
 impl SenkronApp {
@@ -789,6 +793,8 @@ impl SenkronApp {
         if monitors_are_extended(&list_monitors()) {
             let _ = apply_smooth_edge_crossing();
         }
+        let allow_exit = Arc::new(AtomicBool::new(false));
+        let tray = crate::tray::TrayHandle::start(cc.egui_ctx.clone(), Arc::clone(&allow_exit));
 
         Self {
             engine,
@@ -884,6 +890,9 @@ impl SenkronApp {
             connect_modal_open: false,
             connect_ip_input: String::new(),
             toast: None,
+            tray,
+            allow_exit,
+            main_hwnd_captured: false,
         }
     }
 
@@ -1451,6 +1460,25 @@ impl SenkronApp {
 
 impl eframe::App for SenkronApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if !self.main_hwnd_captured {
+            let hwnd = crate::tray::capture_current_thread_hwnd();
+            if hwnd != 0 {
+                if let Some(ref tray) = self.tray {
+                    tray.set_main_hwnd(hwnd);
+                }
+                self.main_hwnd_captured = true;
+            }
+        }
+
+        if ctx.input(|i| i.viewport().close_requested())
+            && !self.allow_exit.load(Ordering::SeqCst)
+            && self.tray.is_some()
+        {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            return;
+        }
+
         let pal = self.palette();
         self.drain_events();
         self.flush_pending_screen_frame(ctx);
@@ -1582,6 +1610,10 @@ impl eframe::App for SenkronApp {
                         });
                 });
         }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.tray = None;
     }
 }
 

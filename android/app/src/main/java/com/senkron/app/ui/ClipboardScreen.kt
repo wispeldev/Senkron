@@ -1,9 +1,12 @@
 package com.senkron.app.ui
 
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -75,6 +78,7 @@ import com.senkron.app.model.ConnectionStatus
 import com.senkron.app.sync.ClipboardItem
 import com.senkron.app.sync.ClipboardStore
 import com.senkron.app.sync.ConnectionPath
+import com.senkron.app.sync.SenkronClipboardAccessibilityService
 import com.senkron.app.ui.theme.JetBrainsMonoFamily
 import com.senkron.app.ui.theme.SenkronColors
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +132,16 @@ fun ClipboardScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     val canDrawOverlays = remember(overlayRefreshTick) { Settings.canDrawOverlays(context) }
+    val isA11yBound = remember(overlayRefreshTick) {
+        SenkronClipboardAccessibilityService.activeInstance() != null
+    }
+    val isA11yEnabledInSettings = remember(overlayRefreshTick) {
+        val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+        val enabled = am?.getEnabledAccessibilityServiceList(
+            AccessibilityServiceInfo.FEEDBACK_ALL_MASK,
+        ).orEmpty()
+        enabled.any { it.resolveInfo?.serviceInfo?.packageName == context.packageName }
+    }
 
     var draftText by remember { mutableStateOf("") }
     var activeFilter by remember { mutableStateOf(ClipboardFilter.ALL) }
@@ -289,6 +303,88 @@ fun ClipboardScreen(
                                 ) {
                                     Text(
                                         text = s("İzin Ver", "Allow"),
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
+                                        color = SenkronColors.OnAccentWhite,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (autoSync && !isA11yBound) {
+                item(key = "a11y_service_warning_banner") {
+                    Surface(
+                        color = SenkronColors.TerracottaWash,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, SenkronColors.TerracottaBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp),
+                            ) {
+                                Text(
+                                    text = if (isA11yEnabledInSettings) {
+                                        s(
+                                            "Erişilebilirlik Servisi Durduruldu",
+                                            "Accessibility Service Stopped",
+                                        )
+                                    } else {
+                                        s(
+                                            "Anlık Arka Plan Pano (Erişilebilirlik)",
+                                            "Instant Background Clipboard (Accessibility)",
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = SenkronColors.CharcoalInk,
+                                )
+                                Text(
+                                    text = if (isA11yEnabledInSettings) {
+                                        s(
+                                            "HyperOS/pil yönetimi arka plan pano servisini durdurdu. Anlık aktarım için Erişilebilirlik ayarından Senkron'u kapatıp tekrar açın ve Son Uygulamalar'da kilitleyin.",
+                                            "The system stopped the background clipboard service. Toggle Senkron off and on in Accessibility settings and lock it in Recents for instant sync.",
+                                        )
+                                    } else {
+                                        s(
+                                            "Başka uygulamalarda kopyaladıklarınızın anında PC'ye gitmesi için Erişilebilirlik ayarından Senkron'u etkinleştirin.",
+                                            "Enable Senkron in Accessibility settings so items copied in other apps sync to your PC instantly.",
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 11.5.sp, lineHeight = 15.sp),
+                                    color = SenkronColors.GraphiteBody,
+                                )
+                            }
+                            Surface(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }
+                                },
+                                color = SenkronColors.BurntTerracotta,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.heightIn(min = 44.dp),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = if (isA11yEnabledInSettings) {
+                                            s("Ayarları Aç", "Open Settings")
+                                        } else {
+                                            s("İzin Ver", "Enable")
+                                        },
                                         style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
                                         color = SenkronColors.OnAccentWhite,
                                     )

@@ -214,11 +214,15 @@ fun SenkronAppScreen(viewModel: SenkronViewModel) {
     val pinnedNotes = remember(notes) { notes.filter { it.pinned } }
     val regularNotes = remember(notes) { notes.filter { !it.pinned } }
 
+    val secondDisplay = secondDisplayState
+    val secondDisplayActive = secondDisplay != null && secondDisplay.active
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(SenkronColors.WarmPaperCanvas),
     ) {
+        if (!secondDisplayActive) {
         when (currentRoute) {
             AppRoute.HOME -> {
                 SenkronHomeScreen(
@@ -533,6 +537,7 @@ fun SenkronAppScreen(viewModel: SenkronViewModel) {
                 }
             }
         }
+        }
 
         AnimatedVisibility(
             visible = editorState != null,
@@ -616,8 +621,7 @@ fun SenkronAppScreen(viewModel: SenkronViewModel) {
             )
         }
 
-        val secondDisplay = secondDisplayState
-        if (secondDisplay != null && secondDisplay.active) {
+        if (secondDisplayActive && secondDisplay != null) {
             SecondDisplayReceiverOverlay(
                 isTrustedLive = connectionStatus == ConnectionStatus.CONNECTED && sessionTrusted,
                 connectionPath = connectionPath,

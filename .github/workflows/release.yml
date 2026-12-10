@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-desktop:
@@ -27,7 +29,12 @@ jobs:
           workspaces: desktop -> target
 
       - name: Build release binary
-        run: cargo build --release
+        shell: pwsh
+        run: |
+          $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+          $sep = [char]0x1F
+          $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$($env:USERPROFILE)=/user${sep}--remap-path-prefix=$cargoHome=/cargo${sep}--remap-path-prefix=$($env:GITHUB_WORKSPACE)=/senkron"
+          cargo build --release
 
       - name: Upload desktop artifact
         uses: actions/upload-artifact@v4
@@ -78,6 +85,19 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Generate SHA-256 checksums
+        run: |
+          cd release-assets
+          sha256sum senkron-desktop.exe Senkron-*.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-assets/senkron-desktop.exe
+            release-assets/Senkron-*.apk
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -85,3 +105,4 @@ jobs:
           files: |
             release-assets/senkron-desktop.exe
             release-assets/Senkron-*.apk
+            release-assets/SHA256SUMS.txt

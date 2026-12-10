@@ -2,6 +2,23 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.6] - 2026-12-10
+
+### Added
+- **Windows System Tray & Close-to-Tray (Desktop):**
+  - Added a native Win32 `Shell_NotifyIconW` system tray module (`desktop/src/tray.rs`) with `TaskbarCreated` recovery, left/double-click window restore, and a localized (`TR / EN`) right-click context menu (`Senkron'u Aç` / `Open Senkron`, `Çıkış` / `Quit`).
+  - Wired window close (`X`) in `desktop/src/ui.rs` to cancel exit and hide Senkron cleanly to the system tray while keeping sync, clipboard, and network services running in the background.
+- **Android Accessibility Service Recovery Banner:**
+  - Added a live warning banner in `ClipboardScreen.kt` when Auto Clipboard Sync is enabled but `SenkronClipboardAccessibilityService` is unbound or stopped by HyperOS/battery management, with a 1-tap shortcut to Accessibility settings.
+- **Release Security & Path-Scrubbing Hardening:**
+  - Embedded Win32 PE `VERSIONINFO` metadata (`ProductName`, `FileDescription`, `CompanyName`, `OriginalFilename`, `LegalCopyright`) in `desktop/build.rs`.
+  - Upgraded `.github/workflows/release.yml` with `--remap-path-prefix` builds (zero local/runner paths embedded in `senkron-desktop.exe`), `SHA256SUMS.txt` generation, and GitHub SLSA Build Provenance Attestations (`actions/attest-build-provenance@v2`).
+
+### Fixed
+- **2nd Display Black Screen on Android:**
+  - Made `SecondDisplayReceiverOverlay` mutually exclusive with `when (currentRoute)` in `SenkronScreen.kt` so an underlying `MediaScreen` never mounts a second competing `TextureView` that steals `H264SurfaceDecoder.activeSurface`.
+  - Hardened `PcScreenInteractiveCanvas` (`MediaScreen.kt`) to unconditionally detach/release its `Surface` on dispose and `AndroidView.onRelease`.
+
 ## [1.1.5] - 2026-12-05
 
 ### Fixed

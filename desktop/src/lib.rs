@@ -9,6 +9,7 @@ pub mod protocol;
 pub mod screen;
 pub mod service;
 pub mod store;
+pub mod tray;
 pub mod ui;
 pub mod usb;
 pub mod video_hw;

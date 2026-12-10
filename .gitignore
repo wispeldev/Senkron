@@ -33,3 +33,6 @@ drivers/vdd/*.zip
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Local clean GitHub export staging folder
+github/

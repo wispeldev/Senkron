@@ -2431,12 +2431,11 @@ private fun PcScreenInteractiveCanvas(
 
     DisposableEffect(useH264Surface) {
         onDispose {
-            if (!useH264Surface) {
-                currentSurface?.let {
-                    latestDetach(it)
-                    runCatching { it.release() }
-                }
-                currentSurface = null
+            val detached = currentSurface
+            currentSurface = null
+            if (detached != null) {
+                latestDetach(detached)
+                runCatching { detached.release() }
             }
         }
     }
@@ -2634,6 +2633,10 @@ private fun PcScreenInteractiveCanvas(
                                 width: Int,
                                 height: Int,
                             ) {
+                                currentSurface?.let { previous ->
+                                    latestDetach(previous)
+                                    runCatching { previous.release() }
+                                }
                                 val surface = Surface(surfaceTexture)
                                 currentSurface = surface
                                 latestAttach(surface)
@@ -2669,6 +2672,15 @@ private fun PcScreenInteractiveCanvas(
                         translationX = panOffset.x
                         translationY = panOffset.y
                     },
+                onRelease = { tv ->
+                    tv.surfaceTextureListener = null
+                    val detached = currentSurface
+                    currentSurface = null
+                    if (detached != null) {
+                        latestDetach(detached)
+                        runCatching { detached.release() }
+                    }
+                },
             )
         } else if (imageBitmap != null) {
             Image(

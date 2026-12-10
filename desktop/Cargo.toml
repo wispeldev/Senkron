@@ -1,6 +1,6 @@
 [package]
 name = "senkron-desktop"
-version = "1.1.5"
+version = "1.1.6"
 edition = "2021"
 description = "Senkron — Cok Kanalli (USB, Wi-Fi, P2P, Bluetooth) Notlar, Ortak Pano, Dosya Transferi ve Ekran Paylasimi (Windows Desktop)"
 build = "build.rs"
