@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod autostart;
 pub mod bt;
 pub mod crypto;
 pub mod i18n;

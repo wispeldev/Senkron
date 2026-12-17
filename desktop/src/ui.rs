@@ -349,6 +349,8 @@ pub struct ClipboardBridge {
     pub auto_sync: Arc<AtomicBool>,
     pub last_text: Arc<StdMutex<String>>,
     pub last_image_hash: Arc<StdMutex<String>>,
+    last_remote_seq: Arc<std::sync::atomic::AtomicU32>,
+    has_remote_seq: Arc<AtomicBool>,
 }
 
 impl ClipboardBridge {
@@ -366,61 +368,111 @@ impl ClipboardBridge {
             auto_sync: Arc::new(AtomicBool::new(auto_sync)),
             last_text: Arc::new(StdMutex::new(initial_text)),
             last_image_hash: Arc::new(StdMutex::new(initial_img_hash)),
+            last_remote_seq: Arc::new(std::sync::atomic::AtomicU32::new(0)),
+            has_remote_seq: Arc::new(AtomicBool::new(false)),
         })
     }
 
     pub fn start_watcher(self: &Arc<Self>, engine: Arc<SyncEngine>, rt: TokioHandle) {
         let bridge = Arc::clone(self);
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(450));
-            if !bridge.auto_sync.load(Ordering::Relaxed) {
-                continue;
-            }
-            let Ok(mut cb) = Clipboard::new() else {
-                continue;
-            };
-            if let Ok(txt) = cb.get_text() {
-                if !txt.trim().is_empty() {
-                    let changed = {
-                        let mut guard = bridge.last_text.lock().unwrap();
-                        if *guard != txt {
-                            *guard = txt.clone();
-                            true
-                        } else {
-                            false
-                        }
-                    };
-                    if changed {
-                        let eng = Arc::clone(&engine);
-                        rt.spawn(async move {
-                            let _ = eng.local_clipboard_push(txt, false).await;
-                        });
-                    }
+        std::thread::spawn(move || {
+            let mut last_handled_seq = crate::tray::get_clipboard_sequence_number();
+            let mut pending_seq: Option<u32> = None;
+            let mut pending_retries: u8 = 0;
+
+            loop {
+                let sleep_ms = if pending_seq.is_some() { 55 } else { 120 };
+                std::thread::sleep(Duration::from_millis(sleep_ms));
+                if !bridge.auto_sync.load(Ordering::Relaxed) {
                     continue;
                 }
-            }
-            if let Ok(img) = cb.get_image() {
-                if img.width > 0 && img.height > 0 && !img.bytes.is_empty() {
-                    let hash = clipboard_image_sha256_key(img.width, img.height, &img.bytes);
-                    let changed = {
-                        let mut guard = bridge.last_image_hash.lock().unwrap();
-                        if *guard != hash {
-                            *guard = hash;
-                            true
-                        } else {
-                            false
+                let seq_now = crate::tray::get_clipboard_sequence_number();
+                if let Some(seq) = seq_now {
+                    if last_handled_seq == Some(seq) {
+                        continue;
+                    }
+                    if bridge.has_remote_seq.load(Ordering::SeqCst)
+                        && bridge.last_remote_seq.load(Ordering::SeqCst) == seq
+                    {
+                        last_handled_seq = Some(seq);
+                        pending_seq = None;
+                        pending_retries = 0;
+                        continue;
+                    }
+                    if pending_seq != Some(seq) {
+                        pending_seq = Some(seq);
+                        pending_retries = 0;
+                    }
+                }
+
+                let is_new_local_seq = seq_now.is_some() && last_handled_seq != seq_now;
+                let mut handled = false;
+
+                if let Ok(mut cb) = Clipboard::new() {
+                    if let Ok(txt) = cb.get_text() {
+                        if !txt.trim().is_empty() {
+                            let should_push = {
+                                let mut guard = bridge.last_text.lock().unwrap();
+                                let diff = *guard != txt;
+                                *guard = txt.clone();
+                                diff || is_new_local_seq
+                            };
+                            if let Ok(mut img_guard) = bridge.last_image_hash.lock() {
+                                img_guard.clear();
+                            }
+                            if should_push {
+                                let eng = Arc::clone(&engine);
+                                rt.spawn(async move {
+                                    let _ = eng.local_clipboard_push(txt, false).await;
+                                });
+                            }
+                            handled = true;
                         }
-                    };
-                    if changed {
-                        let w = img.width as u32;
-                        let h = img.height as u32;
-                        let rgba = img.bytes.into_owned();
-                        let eng = Arc::clone(&engine);
-                        rt.spawn(async move {
-                            let _ = eng
-                                .local_clipboard_push_image_rgba(w, h, rgba, false)
-                                .await;
-                        });
+                    }
+                    if !handled {
+                        if let Ok(img) = cb.get_image() {
+                            if img.width > 0 && img.height > 0 && !img.bytes.is_empty() {
+                                let hash =
+                                    clipboard_image_sha256_key(img.width, img.height, &img.bytes);
+                                let should_push = {
+                                    let mut guard = bridge.last_image_hash.lock().unwrap();
+                                    let diff = *guard != hash;
+                                    *guard = hash;
+                                    diff || is_new_local_seq
+                                };
+                                if let Ok(mut txt_guard) = bridge.last_text.lock() {
+                                    txt_guard.clear();
+                                }
+                                if should_push {
+                                    let w = img.width as u32;
+                                    let h = img.height as u32;
+                                    let rgba = img.bytes.into_owned();
+                                    let eng = Arc::clone(&engine);
+                                    rt.spawn(async move {
+                                        let _ = eng
+                                            .local_clipboard_push_image_rgba(w, h, rgba, false)
+                                            .await;
+                                    });
+                                }
+                                handled = true;
+                            }
+                        }
+                    }
+                }
+
+                if let Some(seq) = seq_now {
+                    if handled {
+                        last_handled_seq = Some(seq);
+                        pending_seq = None;
+                        pending_retries = 0;
+                    } else {
+                        pending_retries = pending_retries.saturating_add(1);
+                        if pending_retries >= 6 {
+                            // Non-text/non-image clipboard format (e.g., Explorer file handle)
+                            last_handled_seq = Some(seq);
+                            pending_seq = None;
+                            pending_retries = 0;
+                        }
                     }
                 }
             }
@@ -431,8 +483,18 @@ impl ClipboardBridge {
         if let Ok(mut guard) = self.last_text.lock() {
             *guard = text.to_string();
         }
+        if let Ok(mut img_guard) = self.last_image_hash.lock() {
+            img_guard.clear();
+        }
         if let Ok(mut cb) = Clipboard::new() {
-            return cb.set_text(text.to_string()).is_ok();
+            let ok = cb.set_text(text.to_string()).is_ok();
+            if ok {
+                if let Some(seq) = crate::tray::get_clipboard_sequence_number() {
+                    self.last_remote_seq.store(seq, Ordering::SeqCst);
+                    self.has_remote_seq.store(true, Ordering::SeqCst);
+                }
+            }
+            return ok;
         }
         false
     }
@@ -447,13 +509,23 @@ impl ClipboardBridge {
         if let Ok(mut guard) = self.last_image_hash.lock() {
             *guard = hash;
         }
+        if let Ok(mut txt_guard) = self.last_text.lock() {
+            txt_guard.clear();
+        }
         if let Ok(mut cb) = Clipboard::new() {
             let data = ImageData {
                 width: width as usize,
                 height: height as usize,
                 bytes: Cow::Borrowed(rgba),
             };
-            return cb.set_image(data).is_ok();
+            let ok = cb.set_image(data).is_ok();
+            if ok {
+                if let Some(seq) = crate::tray::get_clipboard_sequence_number() {
+                    self.last_remote_seq.store(seq, Ordering::SeqCst);
+                    self.has_remote_seq.store(true, Ordering::SeqCst);
+                }
+            }
+            return ok;
         }
         false
     }
@@ -753,9 +825,13 @@ pub struct SenkronApp {
     connect_ip_input: String,
     toast: Option<(bool, String, Instant)>,
 
-    tray: Option<crate::tray::TrayHandle>,
+    tray: Option<Arc<crate::tray::TrayHandle>>,
     allow_exit: Arc<AtomicBool>,
+    hidden_in_tray: Arc<AtomicBool>,
+    needs_snapshot_refresh: Arc<AtomicBool>,
     main_hwnd_captured: bool,
+    pending_startup_hide: bool,
+    windows_autostart_enabled: bool,
 }
 
 impl SenkronApp {
@@ -766,13 +842,22 @@ impl SenkronApp {
         ui_rx: mpsc::UnboundedReceiver<UiEvent>,
         clipboard_bridge: Arc<ClipboardBridge>,
         initial_theme: AppTheme,
+        start_minimized: bool,
     ) -> Self {
         install_fonts(&cc.egui_ctx);
         apply_theme_visuals(&cc.egui_ctx, initial_theme);
 
+        let allow_exit = Arc::new(AtomicBool::new(false));
+        let hidden_in_tray = engine.ui_hidden_flag();
+        hidden_in_tray.store(start_minimized, Ordering::SeqCst);
+        let needs_snapshot_refresh = Arc::new(AtomicBool::new(false));
+
         let ctx_clone = cc.egui_ctx.clone();
+        let hidden_cb = Arc::clone(&hidden_in_tray);
         engine.set_repaint_callback(Arc::new(move || {
-            ctx_clone.request_repaint();
+            if !hidden_cb.load(Ordering::Relaxed) {
+                ctx_clone.request_repaint();
+            }
         }));
 
         let eng_init = Arc::clone(&engine);
@@ -793,8 +878,34 @@ impl SenkronApp {
         if monitors_are_extended(&list_monitors()) {
             let _ = apply_smooth_edge_crossing();
         }
-        let allow_exit = Arc::new(AtomicBool::new(false));
-        let tray = crate::tray::TrayHandle::start(cc.egui_ctx.clone(), Arc::clone(&allow_exit));
+        let tray = crate::tray::TrayHandle::start(
+            cc.egui_ctx.clone(),
+            Arc::clone(&allow_exit),
+            Arc::clone(&hidden_in_tray),
+            Arc::clone(&needs_snapshot_refresh),
+        )
+        .map(Arc::new);
+        if let Some(ref t) = tray {
+            let weak_tray = Arc::downgrade(t);
+            engine.set_pair_wake_callback(Arc::new(move || {
+                if let Some(tray_handle) = weak_tray.upgrade() {
+                    tray_handle.restore_window();
+                }
+            }));
+        }
+        let initial_hwnd = crate::tray::capture_current_thread_hwnd();
+        let main_hwnd_captured = if initial_hwnd != 0 {
+            if let Some(ref t) = tray {
+                t.set_main_hwnd(initial_hwnd);
+                if start_minimized {
+                    t.hide_window_to_tray_safely();
+                }
+            }
+            true
+        } else {
+            false
+        };
+        let windows_autostart_enabled = crate::autostart::is_windows_autostart_enabled();
 
         Self {
             engine,
@@ -892,7 +1003,11 @@ impl SenkronApp {
             toast: None,
             tray,
             allow_exit,
-            main_hwnd_captured: false,
+            hidden_in_tray,
+            needs_snapshot_refresh,
+            main_hwnd_captured,
+            pending_startup_hide: start_minimized && !main_hwnd_captured,
+            windows_autostart_enabled,
         }
     }
 
@@ -1225,6 +1340,16 @@ impl SenkronApp {
         load_clipboard_item_rgba(item, &self.clipboard_images_dir)
     }
 
+    fn release_transient_ui_memory(&mut self) {
+        self.clipboard_textures.clear();
+        self.window_thumbs.clear();
+        self.pending_window_thumbs = None;
+        if !self.phone_stream_active {
+            self.remote_screen_tex = None;
+            self.pending_screen_frame = None;
+        }
+    }
+
     fn ensure_clipboard_texture(
         &mut self,
         ctx: &egui::Context,
@@ -1237,7 +1362,22 @@ impl SenkronApp {
             return Some(tex.clone());
         }
         let (w, h, rgba) = self.load_item_rgba(item)?;
-        let img = ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &rgba);
+        const MAX_PREVIEW_DIM: u32 = 480;
+        let (pw, ph, preview_rgba) = if w > MAX_PREVIEW_DIM || h > MAX_PREVIEW_DIM {
+            if let Some(src) = image::RgbaImage::from_raw(w, h, rgba.clone()) {
+                let scale = (MAX_PREVIEW_DIM as f32 / w.max(h) as f32).min(1.0);
+                let nw = ((w as f32 * scale).round() as u32).max(1);
+                let nh = ((h as f32 * scale).round() as u32).max(1);
+                let resized =
+                    image::imageops::resize(&src, nw, nh, image::imageops::FilterType::Triangle);
+                (nw, nh, resized.into_raw())
+            } else {
+                (w, h, rgba)
+            }
+        } else {
+            (w, h, rgba)
+        };
+        let img = ColorImage::from_rgba_unmultiplied([pw as usize, ph as usize], &preview_rgba);
         let tex = ctx.load_texture(
             format!("clip_img_{}", item.id),
             img,
@@ -1465,6 +1605,10 @@ impl eframe::App for SenkronApp {
             if hwnd != 0 {
                 if let Some(ref tray) = self.tray {
                     tray.set_main_hwnd(hwnd);
+                    if self.pending_startup_hide {
+                        self.pending_startup_hide = false;
+                        tray.hide_window_to_tray_safely();
+                    }
                 }
                 self.main_hwnd_captured = true;
             }
@@ -1474,9 +1618,37 @@ impl eframe::App for SenkronApp {
             && !self.allow_exit.load(Ordering::SeqCst)
             && self.tray.is_some()
         {
+            self.release_transient_ui_memory();
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            if let Some(ref tray) = self.tray {
+                tray.hide_window_to_tray_safely();
+            }
             return;
+        }
+
+        if self.hidden_in_tray.load(Ordering::SeqCst) {
+            self.drain_events();
+            self.release_transient_ui_memory();
+            return;
+        }
+
+        if self.needs_snapshot_refresh.swap(false, Ordering::SeqCst) {
+            let eng = Arc::clone(&self.engine);
+            self.rt.spawn(async move {
+                eng.emit_snapshot().await;
+            });
+        }
+
+        if self.page != ActivePage::Clipboard && !self.clipboard_textures.is_empty() {
+            self.clipboard_textures.clear();
+        }
+        if !self.window_picker_open && !self.window_thumbs.is_empty() {
+            self.window_thumbs.clear();
+            self.pending_window_thumbs = None;
+        }
+        if !self.phone_stream_active && self.remote_screen_tex.is_some() {
+            self.remote_screen_tex = None;
+            self.pending_screen_frame = None;
         }
 
         let pal = self.palette();
@@ -2841,6 +3013,8 @@ impl SenkronApp {
                                 self.render_adb_bridge_card(ui, col_w);
                                 ui.add_space(12.0);
                                 self.render_system_service_card(ui, col_w);
+                                ui.add_space(12.0);
+                                self.render_autostart_card(ui, col_w);
                             },
                         );
                         ui.allocate_ui_with_layout(
@@ -2860,8 +3034,81 @@ impl SenkronApp {
                     ui.add_space(10.0);
                     self.render_system_service_card(ui, inner_w);
                     ui.add_space(10.0);
+                    self.render_autostart_card(ui, inner_w);
+                    ui.add_space(10.0);
                     self.render_smooth_edge_drawer_card(ui, inner_w);
                 }
+            });
+    }
+
+    fn render_autostart_card(&mut self, ui: &mut egui::Ui, width: f32) {
+        let pal = self.palette();
+        let inner_w = (width - 32.0).max(120.0);
+        Frame::none()
+            .fill(pal.surface_elevated)
+            .stroke(Stroke::new(1.0_f32, pal.border_whisper))
+            .rounding(Rounding::same(14.0))
+            .inner_margin(Margin::same(16.0))
+            .show(ui, |ui| {
+                ui.set_width(inner_w);
+                ui.vertical(|ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.spacing_mut().item_spacing = Vec2::new(8.0, 6.0);
+                        ui.label(
+                            RichText::new(tr("Windows ile Başlat", "Start with Windows"))
+                                .font(FontId::new(13.5, FontFamily::Name("display_bold".into())))
+                                .color(pal.ink_primary),
+                        );
+                        if self.windows_autostart_enabled {
+                            status_pill(ui, tr("Açık", "Enabled"), pal.emerald, pal.emerald_wash);
+                        } else {
+                            status_pill(
+                                ui,
+                                tr("Kapalı", "Disabled"),
+                                pal.ink_muted,
+                                pal.surface_recessed,
+                            );
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
+                            let mut enabled = self.windows_autostart_enabled;
+                            if emerald_switch(ui, &mut enabled, pal) {
+                                match crate::autostart::set_windows_autostart_enabled(enabled) {
+                                    Ok(()) => {
+                                        self.windows_autostart_enabled = enabled;
+                                        self.toast = Some((
+                                            true,
+                                            if enabled {
+                                                tr(
+                                                    "Windows başlangıcında sistem tepsisinde açılacak",
+                                                    "Will start minimized to tray at Windows login",
+                                                )
+                                            } else {
+                                                tr(
+                                                    "Windows başlangıcından kaldırıldı",
+                                                    "Removed from Windows startup",
+                                                )
+                                            }
+                                            .to_string(),
+                                            Instant::now(),
+                                        ));
+                                    }
+                                    Err(err) => {
+                                        self.toast = Some((false, err, Instant::now()));
+                                    }
+                                }
+                            }
+                        });
+                    });
+                    ui.add_space(4.0);
+                    ui.label(
+                        RichText::new(tr(
+                            "Bilgisayar açıldığında pencere göstermeden sağ alt sistem tepsisinde düşük RAM ile başlar",
+                            "Starts silently in the system tray with low memory footprint when Windows starts",
+                        ))
+                        .font(FontId::new(12.0, FontFamily::Proportional))
+                        .color(pal.ink_body),
+                    );
+                });
             });
     }
 

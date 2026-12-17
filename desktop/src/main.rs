@@ -28,6 +28,7 @@ fn attach_parent_console_if_needed() {}
 #[derive(Debug, PartialEq, Eq)]
 struct CliArgs {
     headless: bool,
+    minimized: bool,
     service: bool,
     install_service: bool,
     uninstall_service: bool,
@@ -42,6 +43,7 @@ where
     S: Into<String>,
 {
     let mut headless = false;
+    let mut minimized = false;
     let mut service = false;
     let mut install_service = false;
     let mut uninstall_service = false;
@@ -52,6 +54,7 @@ where
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--headless" => headless = true,
+            "--minimized" | "--tray" => minimized = true,
             "--service" => service = true,
             "--install-service" => install_service = true,
             "--uninstall-service" => uninstall_service = true,
@@ -71,6 +74,7 @@ where
     }
     Ok(CliArgs {
         headless,
+        minimized,
         service,
         install_service,
         uninstall_service,
@@ -158,6 +162,9 @@ fn main() {
     let clipboard_images_dir = store.clipboard_images_dir.clone();
 
     let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .max_blocking_threads(8)
+        .thread_stack_size(512 * 1024)
         .enable_all()
         .build()
         .expect("Tokio runtime oluşturulamadı");
@@ -220,8 +227,9 @@ fn main() {
         }));
     }
 
+    let start_minimized = cli.minimized;
     let icon_rgba = render_senkron_rgba(64);
-    let viewport = egui::ViewportBuilder::default()
+    let mut viewport = egui::ViewportBuilder::default()
         .with_title("Senkron — Çok Kanallı Çalışma Alanı")
         .with_inner_size([1180.0, 760.0])
         .with_min_inner_size([380.0, 520.0])
@@ -230,6 +238,11 @@ fn main() {
             width: 64,
             height: 64,
         });
+    if start_minimized {
+        viewport = viewport
+            .with_position([-32000.0, -32000.0])
+            .with_taskbar(false);
+    }
 
     let native_options = eframe::NativeOptions {
         viewport,
@@ -248,6 +261,7 @@ fn main() {
                 ui_rx,
                 clipboard_bridge,
                 initial_theme,
+                start_minimized,
             )))
         }),
     );
@@ -279,6 +293,11 @@ mod tests {
 
         let uninst = parse_args_from(["--uninstall-service"]).unwrap();
         assert!(uninst.uninstall_service);
+
+        let mini = parse_args_from(["--minimized"]).unwrap();
+        assert!(mini.minimized);
+        let tray = parse_args_from(["--tray"]).unwrap();
+        assert!(tray.minimized);
 
         assert!(parse_args_from(["--data-dir"]).is_err());
         assert!(parse_args_from(["--unknown-flag"]).is_err());

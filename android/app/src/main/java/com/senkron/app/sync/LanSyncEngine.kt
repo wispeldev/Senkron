@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
+import android.util.Log
 import android.view.Surface
 import androidx.core.content.FileProvider
 import com.senkron.app.model.ConnectionStatus
@@ -1037,7 +1038,8 @@ class LanSyncEngine(context: Context) {
                     )
                     val ts = clipboardManager?.primaryClipDescription?.timestamp ?: 0L
                     if (ts > 0L) lastSeenClipTimestamp = ts
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("SenkronSync", "writeSystemClipboardItem(image) failed: ${e.message}")
                 }
             }
         } else {
@@ -1052,7 +1054,8 @@ class LanSyncEngine(context: Context) {
                     clipboardManager?.setPrimaryClip(ClipData.newPlainText("Senkron", item.content))
                     val ts = clipboardManager?.primaryClipDescription?.timestamp ?: 0L
                     if (ts > 0L) lastSeenClipTimestamp = ts
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    Log.w("SenkronSync", "writeSystemClipboardItem(text) failed: ${e.message}")
                 }
             }
         }
@@ -3494,9 +3497,21 @@ class LanSyncEngine(context: Context) {
 
             is WsFrame.ClipboardHistory -> {
                 if (!transport.trusted) return
+                val previousIds = clipboardStore.knownIds().toHashSet()
                 if (clipboardStore.addBatch(frame.items)) {
                     _clipboardItems.value = clipboardStore.listItems()
                     _lastSyncAtMs.value = System.currentTimeMillis()
+                    if (_autoClipboardSync.value) {
+                        val nowMs = System.currentTimeMillis()
+                        val newestFreshRemote = frame.items
+                            .asSequence()
+                            .filter { it.id !in previousIds && it.sourceDeviceId != identity.deviceId }
+                            .filter { nowMs - it.createdAt in -60_000L..120_000L }
+                            .maxByOrNull { it.createdAt }
+                        if (newestFreshRemote != null) {
+                            writeSystemClipboardItem(newestFreshRemote, markAsRemoteEchoGuard = true)
+                        }
+                    }
                 }
             }
 

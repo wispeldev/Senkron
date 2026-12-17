@@ -1091,6 +1091,9 @@ pub fn run_service_worker_loop(data_dir: PathBuf, stop_flag: &AtomicBool) {
             continue;
         };
         let Ok(rt) = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .max_blocking_threads(6)
+            .thread_stack_size(512 * 1024)
             .enable_all()
             .build()
         else {

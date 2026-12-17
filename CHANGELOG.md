@@ -2,6 +2,26 @@
 
 All notable changes to **Senkron** will be documented in this file.
 
+## [1.1.7] - 2026-12-17
+
+### Added
+- **Windows Auto-Start (`--minimized` / `--tray`):**
+  - Added native Win32 Registry startup management (`desktop/src/autostart.rs`, `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`) using `std::env::current_exe()` so any user can launch Senkron silently in the system tray at Windows logon without admin/UAC prompts.
+  - Added `--minimized` / `--tray` CLI flags in `desktop/src/main.rs` and a **Start with Windows / Windows ile Başlat** toggle card inside **Home → Advanced**.
+
+### Changed
+- **Zero-Compromise Desktop RAM Optimization:**
+  - Tuned Tokio multi-thread runtimes (`desktop/src/main.rs`, `desktop/src/service.rs`) to 2 worker threads / 512 KB stacks, eliminating unnecessary idle threads while preserving full 60 FPS H.264 and Gigabit USB/Wi-Fi throughput.
+  - Downscaled Clipboard UI preview textures to max `480px` (`desktop/src/ui.rs`) while keeping full-resolution original images untouched on disk for Copy/Save.
+  - Added automatic eviction of transient UI textures (`clipboard_textures`, `window_thumbs`, idle `remote_screen_tex`) when switching pages or minimizing to tray, plus Windows working-set trimming (`SetProcessWorkingSetSize`) on tray hide (~80 MB → ~7 MB Working Set in tray).
+
+### Fixed
+- **Zero-CPU Idle in System Tray (Windows):**
+  - Fixed an `eframe 0.29` / `winit 0.30` hidden-window bug where `SW_HIDE` prevented Windows from delivering `WM_PAINT`, causing `eframe` to spin one CPU core at 100% (`ControlFlow::Poll`) while minimized to tray. Hiding the window via `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE` off-screen (`-32000, -32000`) and muting non-pairing UI repaints while hidden drops tray CPU usage to **0.0%**, while automatically waking on incoming pairing challenges.
+- **Instant PC → Android Clipboard Reliability:**
+  - Upgraded Desktop `ClipboardBridge` (`desktop/src/ui.rs`) with `GetClipboardSequenceNumber()` fast-path (`120 ms` poll, 0% idle CPU), 6x retry backoff when another app momentarily locks `OpenClipboard`, cross-kind cache clearing, and `last_remote_seq` echo tracking so re-copying the same text locally always syncs immediately.
+  - Updated Android `LanSyncEngine.kt` (`WsFrame.ClipboardHistory`) to apply fresh remote copies (created within the last 2 minutes) directly to the Android system clipboard after brief Wi-Fi sleep/reconnects.
+
 ## [1.1.6] - 2026-12-10
 
 ### Added

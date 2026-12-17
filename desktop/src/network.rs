@@ -368,6 +368,8 @@ pub struct SyncEngine {
     screen_decoder_started: AtomicBool,
     ui_tx: mpsc::UnboundedSender<UiEvent>,
     repaint_cb: Arc<StdMutex<Option<RepaintCallback>>>,
+    pair_wake_cb: StdMutex<Option<RepaintCallback>>,
+    ui_hidden: Arc<AtomicBool>,
     remote_clipboard_cb: StdMutex<Option<ClipboardCallback>>,
 }
 
@@ -453,8 +455,20 @@ impl SyncEngine {
             screen_decoder_started: AtomicBool::new(false),
             ui_tx,
             repaint_cb: Arc::new(StdMutex::new(None)),
+            pair_wake_cb: StdMutex::new(None),
+            ui_hidden: Arc::new(AtomicBool::new(false)),
             remote_clipboard_cb: StdMutex::new(None),
         })
+    }
+
+    pub fn ui_hidden_flag(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.ui_hidden)
+    }
+
+    pub fn set_pair_wake_callback(&self, cb: Arc<dyn Fn() + Send + Sync>) {
+        if let Ok(mut guard) = self.pair_wake_cb.lock() {
+            *guard = Some(cb);
+        }
     }
 
     pub fn set_repaint_callback(&self, cb: Arc<dyn Fn() + Send + Sync>) {
@@ -490,7 +504,20 @@ impl SyncEngine {
     }
 
     fn send_ui(&self, ev: UiEvent) {
+        let is_pairing = matches!(ev, UiEvent::PairingChallenge { .. });
+        let hidden = self.ui_hidden.load(Ordering::Relaxed);
+        if hidden && !is_pairing {
+            return;
+        }
         let _ = self.ui_tx.send(ev);
+        if hidden && is_pairing {
+            if let Ok(guard) = self.pair_wake_cb.lock() {
+                if let Some(cb) = guard.as_ref() {
+                    cb();
+                    return;
+                }
+            }
+        }
         if let Ok(guard) = self.repaint_cb.lock() {
             if let Some(cb) = guard.as_ref() {
                 cb();
@@ -1673,6 +1700,7 @@ impl SyncEngine {
             let audio_flag = Arc::clone(&self.audio_enabled);
             let ui_tx = self.ui_tx.clone();
             let repaint_cb = Arc::clone(&self.repaint_cb);
+            let ui_hidden = Arc::clone(&self.ui_hidden);
             if let Ok(mut ctrl) = self.audio_ctrl.lock() {
                 if !ctrl.is_active() {
                     ctrl.start(
@@ -1684,7 +1712,9 @@ impl SyncEngine {
                             }
                         },
                         move || {
-                            if audio_flag.swap(false, Ordering::SeqCst) {
+                            if audio_flag.swap(false, Ordering::SeqCst)
+                                && !ui_hidden.load(Ordering::Relaxed)
+                            {
                                 let _ = ui_tx.send(UiEvent::AudioStateChanged { enabled: false });
                                 if let Ok(guard) = repaint_cb.lock() {
                                     if let Some(cb) = guard.as_ref() {
@@ -2548,6 +2578,7 @@ impl SyncEngine {
         let notify = Arc::clone(&self.rx_screen_notify);
         let ui_tx = self.ui_tx.clone();
         let repaint_cb = Arc::clone(&self.repaint_cb);
+        let ui_hidden = Arc::clone(&self.ui_hidden);
         let eng_weak = Arc::downgrade(self);
         tokio::spawn(async move {
             let h264_dec: Arc<StdMutex<Option<crate::video_hw::H264HwDecoder>>> =
@@ -2573,6 +2604,9 @@ impl SyncEngine {
                                 fps_cnt: &mut u32,
                                 cur_fps: &mut Option<u8>,
                                 rep_fps: &mut Option<u8>| {
+                if ui_hidden.load(Ordering::Relaxed) {
+                    return;
+                }
                 *fps_cnt = fps_cnt.saturating_add(1);
                 let elapsed = fps_start.elapsed();
                 if elapsed >= Duration::from_secs(1) {
